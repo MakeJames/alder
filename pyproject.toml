@@ -1,0 +1,54 @@
+[project]
+name = "alder"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "makejames", email = "james@makejames.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+alder = "alder:main"
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+lint = [
+    "mypy>=2.5.0",
+    "pyclean>=3.7.0",
+    "ruff>=0.17.8",
+]
+test = [
+    "pytest>=9.2.0",
+    "pytest-codspeed>=5.1.0",
+    "pytest-cov>=7.1.0",
+    "pytest-mock>=3.17.0",
+]
+
+[tool.pytest]
+addopts = ["--lf", "--spec", "--cov=moniker", "--cov-report=term-missing"]
+testpaths = ["tests",]
+python_files = ["test_*.py",]
+
+[tool.ruff]
+line-length = 80
+
+[tool.ruff.lint]
+select = ["D", "S", "F", "PT", "ANN", "ASYNC", "FAST", "B", "SIM", "E", "W", "PL", "N"]
+ignore = ["D203", "D213"]
+
+[tool.ruff.lint.pylint]
+max-args = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["S101"]
+
+[tool.setuptools.package-data]
+"pkgname" = ["py.typed"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
