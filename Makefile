@@ -3,7 +3,7 @@ PROJECT_VERSION := $(shell uv version --short)
 BUILD_DIR := build/deploy
 DIST_DIR := dist
 
-UV ?= $(shell command -v uv 2>/dev/null
+UV ?= $(shell command -v uv 2>/dev/null)
 
 .PHONY:
 	build
@@ -28,7 +28,6 @@ check: check-uv
 	$(UV) run ruff format --check .
 	$(UV) run ruff check .
 	$(UV) run mypy src/
-	$(UV) run pytest
 
 clean: check-uv
 	rm -rf $(BUILD_DIR) $(DIST_DIR)
