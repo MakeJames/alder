@@ -24,8 +24,15 @@ jobs:
         with:
           enable-cache: true
 
+      - uses: actions/setup-node@v3
+        with:
+          node-version-file: .nvmrc
+
       - name: Install dependencies
         run: uv sync --all-groups --locked
+
+      - name: Install npm dependencies
+        run: npm ci
 
       - name: Lint
         run: make check

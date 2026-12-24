@@ -1,0 +1,33 @@
+{
+  "name": "y",
+  "version": "0.1.0",
+  "description": "A simple home management applicaiton",
+  "homepage": "https://github.com/MakeJames/alder#readme",
+  "bugs": {
+    "url": "https://github.com/MakeJames/alder/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MakeJames/alder.git"
+  },
+  "license": "MIT",
+  "author": "MakeJames",
+  "type": "commonjs",
+  "main": "index.html",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "@eslint/css": "^2.0.1",
+    "@eslint/js": "^10.0.1",
+    "@eslint/json": "^2.1.2",
+    "@eslint/markdown": "^7.5.1",
+    "@eslint/shell": "^0.2.0",
+    "@html-eslint/eslint-plugin": "^0.70.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1"
+  }
+}

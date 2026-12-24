@@ -1,0 +1,61 @@
+{%- include "_macros.html" %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=1">
+    <title>Alder</title>
+    <style>
+      {%- block styles %}
+      :root {
+        --background-color: #ece8e4;
+        --text-color: #303030;
+      }
+
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+
+      * {
+        line-height: calc(1em + 0.5rem);
+      }
+
+      *:not(dialog) {
+        margin: 0;
+      }
+
+      body {
+        background-color: var(--background-color);
+        color: var(--text-color);
+        font-family: Arial, sans-serif;
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+        max-width: 1200px;
+        width: 80%;
+        margin: 0 auto;
+      }
+      {%- endblock %}
+    </style>
+  </head>
+  <body>
+    <header>
+      {%- block header %}
+      {%- endblock %}
+    </header>
+    <main>
+      {%- block main %}
+      {%- endblock %}
+    </main>
+    <nav>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/contact">Contact</a></li>
+      </ul>
+    </nav>
+    <footer>
+      {%- block footer %}
+      {%- endblock %}
+    </footer>
+  </body>
+</html>

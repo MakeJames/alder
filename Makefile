@@ -4,11 +4,13 @@ BUILD_DIR := build/deploy
 DIST_DIR := dist
 
 UV ?= $(shell command -v uv 2>/dev/null)
+NPX ?= $(shell command -v npx 2>/dev/null)
 
 .PHONY:
 	build
 	check
 	check-uv
+	check-npx
 	clean
 	test
 	version
@@ -24,10 +26,18 @@ check-uv:
 		exit 1; \
 	fi
 
-check: check-uv
+check-npx:
+	@if [ -z "$(NPX)" ] || [ ! -x "$(NPX)" ]; then \
+		echo "npx could not be found."; \
+		echo "Set NPX=/path/to/npx or add npx to PATH."; \
+		exit 1; \
+	fi
+
+check: check-uv check-npx
 	$(UV) run ruff format --check .
 	$(UV) run ruff check .
 	$(UV) run mypy src/
+	$(NPX) eslint src/ --ext .html --max-warnings=0
 
 clean: check-uv
 	rm -rf $(BUILD_DIR) $(DIST_DIR)
