@@ -30,7 +30,7 @@ test = [
 ]
 
 [tool.pytest]
-addopts = ["--lf", "--spec", "--cov=moniker", "--cov-report=term-missing"]
+addopts = ["--lf", "--cov=alder", "--cov-report=term-missing"]
 testpaths = ["tests",]
 python_files = ["test_*.py",]
 
