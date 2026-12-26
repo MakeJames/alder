@@ -1,12 +1,12 @@
 """Contains the FastAPI application instance and configuration."""
 
 from fastapi import FastAPI
-from pydantic_settings import BaseSettings
+from pydantic import BaseModel, ConfigDict
 
 from alder.web.routers import router
 
 
-class AppSettings(BaseSettings):
+class AppSettings(BaseModel):
     """Application settings for the FastAPI application.
 
     Attributes:
@@ -17,6 +17,8 @@ class AppSettings(BaseSettings):
 
     title: str
     version: str
+
+    model_config = ConfigDict(frozen=True)
 
 
 def create_app(*, title: str = "Alder", version: str = "0.1.0") -> FastAPI:

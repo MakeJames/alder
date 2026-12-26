@@ -10,7 +10,10 @@ from starlette.templating import Jinja2Templates
 router = APIRouter()
 
 templates = Jinja2Templates(
-    directory=Path.joinpath(Path(__file__).parent, "templates")
+    directory=[
+        Path.joinpath(Path(__file__).parent, "templates"),
+        Path.joinpath(Path(__file__).parent),
+    ],
 )
 
 

@@ -1,0 +1,119 @@
+:root {
+  --background-color: #ece8e4;
+  --text-color: #303030;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+* {
+  line-height: calc(1em + 0.5rem);
+}
+
+*:not(dialog) {
+  margin: 0;
+}
+
+body {
+  background-color: var(--background-color);
+  color: var(--text-color);
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  max-width: 1200px;
+  width: 80%;
+  margin: 0 auto;
+}
+
+body {
+  display: grid;
+  grid-template-areas:
+    "header"
+    "context"
+    "workspace"
+    "footer"
+    "nav";
+  gap: 1rem;
+  min-height: 95vh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows:
+    minmax(0, 3rem)
+    minmax(0, 1fr)
+    minmax(0, 1fr)
+    minmax(0, 5rem);
+}
+
+body > header {
+  grid-area: header;
+  align-self: center;
+}
+
+body > main {
+  grid-area: workspace;
+}
+
+body > aside {
+  grid-area: context;
+}
+
+body > footer {
+  grid-area: footer;
+}
+
+body > #main-nav {
+  grid-area: nav;
+  align-self: center;
+}
+
+body > #main-nav > ul {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  margin: 0;
+  gap: 1rem;
+
+  li {
+    display: flex;
+    list-style: none;
+    margin: 0;
+  }
+}
+
+@media (min-width: 48rem) {
+  body {
+    grid-template-areas:
+      "header nav"
+      "context workspace"
+      "footer footer";
+    grid-template-columns: 1.5fr 2.5fr;
+    grid-template-rows:
+      minmax(0, 3rem)
+      minmax(0, 1fr)
+      minmax(0, 5rem);
+  }
+
+  body > #main-nav {
+    ul {
+      justify-content: flex-end;
+    }
+  }
+}
+
+@media (min-width: 64rem) {
+  body {
+    grid-template-areas:
+      "header     nav        nav"
+      "workspace  workspace  context"
+      "footer     footer     footer";
+    grid-template-columns:
+      minmax(11rem, 14rem)
+      minmax(0, 1fr)
+      minmax(14rem, 22rem);
+    grid-template-rows:
+      minmax(0, 3rem)
+      minmax(0, 1fr)
+      minmax(0, 5rem);
+  }
+}
