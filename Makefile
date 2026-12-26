@@ -37,7 +37,7 @@ check: check-uv check-npx
 	$(UV) run ruff format --check .
 	$(UV) run ruff check .
 	$(UV) run mypy src/
-	$(NPX) eslint src/ --ext .html --max-warnings=0
+	$(NPX) eslint --max-warnings=0 --ignore-pattern="**/*.min.js" src/
 
 clean: check-uv
 	rm -rf $(BUILD_DIR) $(DIST_DIR)

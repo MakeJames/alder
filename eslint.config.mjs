@@ -18,8 +18,8 @@ export default defineConfig([
     language: "css/css",
     extends: ["css/recommended"],
     rules: {
-      "css/relative-font-unity": "error",
-      "css/selector-complexity": ["error", { max: 3 }],
+      "css/relative-font-units": "error",
+        "css/selector-complexity": ["error", { "maxIds": 1, "maxClasses": 3, "maxAttributes": 2, "maxPseudoClasses": 2, "maxTypes": 2, "maxCombinators": 3 }],
     },
   },
   {
