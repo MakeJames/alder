@@ -12,3 +12,34 @@ Use at your own risk.
 
 TBC
 
+## Contributing
+
+If you would like to contribute to the project,
+please raise an issue or submit a pull request.
+
+## Development
+
+This project uses [uv](https://docs.astral.sh/uv/)
+for package management and building.
+
+### Prerequisites
+
+Make sure you have the following installed:
+- [make](https://www.gnu.org/software/make/)
+- [uv](https://docs.astral.sh/uv/)
+- [npm](https://www.npmjs.com/)
+- [pre-commit](https://pre-commit.com/)
+
+### Getting started
+
+This project has a [justfile](./justfile)
+which contains a number of useful commands for development.
+
+You can run the commands contained in the justfile directly,
+or install the just command line tool through uv:
+
+```bash
+uv tool install rust-just
+```
+
+For available commands run: `uv run just --list`.
