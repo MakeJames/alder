@@ -9,10 +9,12 @@ dev:
         --port "${ALDER_PORT:-3080}" \
         --reload
 
-setup:
-    if [ ! -f .env ]; then cp .env.example .env; fi
+setup-ci:
     uv sync --locked --all-groups
     npm ci
+
+setup: setup-ci
+    if [ ! -f .env ]; then cp .env.example .env; fi
     pre-commit install
 
 check: check-python check-web
