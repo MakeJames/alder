@@ -43,3 +43,15 @@ uv tool install rust-just
 ```
 
 For available commands run: `uv run just --list`.
+
+### Configuration
+
+Application metadata uses `ALDER_TITLE` and `ALDER_VERSION`, defaulting to
+`Alder` and `0.1.0`. Explicit `AppSettings` values supplied to the application
+factory take precedence over environment variables, which take precedence over
+these defaults. `just dev` loads values from `.env` before starting the app;
+the application can also start without a `.env` file.
+
+The development server's `ALDER_HOST` and `ALDER_PORT` settings are runtime
+options managed by the justfile and are separate from application metadata.
+See [`.env.example`](./.env.example) for the available development settings.
