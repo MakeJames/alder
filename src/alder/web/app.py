@@ -1,6 +1,9 @@
 """Contains the FastAPI application instance and configuration."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
 from alder.web.routers import router
@@ -43,5 +46,23 @@ def create_app(*, title: str = "Alder", version: str = "0.1.0") -> FastAPI:
     )
 
     app.include_router(router)
+
+    app.mount(
+        "/static",
+        StaticFiles(
+            directory=Path.joinpath(Path(__file__).parent, "static"),
+            html=False,
+        ),
+        name="static",
+    )
+
+    app.mount(
+        "/js",
+        StaticFiles(
+            directory=Path.joinpath(Path(__file__).parent, "js"),
+            html=False,
+        ),
+        name="js",
+    )
 
     return app

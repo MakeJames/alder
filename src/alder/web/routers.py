@@ -16,7 +16,6 @@ templates = Jinja2Templates(
     ],
 )
 
-
 @router.get("/")
 async def read_root(request: Request) -> HTMLResponse:
     """Render the index page."""
