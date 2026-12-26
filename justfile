@@ -3,7 +3,8 @@ set dotenv-path := ".env"
 set dotenv-override := false
 
 dev:
-    uv run uvicorn alder.main:app \
+    uv run uvicorn alder.web.app:create_app \
+        --factory \
         --host "${ALDER_HOST:-0.0.0.0}" \
         --port "${ALDER_PORT:-3080}" \
         --reload
