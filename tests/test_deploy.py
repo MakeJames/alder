@@ -1,5 +1,6 @@
 """Test deployment configuration rendering."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -105,3 +106,57 @@ def test_configure_rejects_unknown_service(
 
     assert result.returncode != 0
     assert "Unknown Alder service: worker" in result.stdout
+
+
+def test_configure_renders_title_and_ipv6_host(
+    mock_env: None, tmp_path: Path
+) -> None:
+    """Render special title characters and bracket IPv6 only in nginx."""
+    build_dir = tmp_path / "build"
+    title = r"R&D | O'Brien \ archive"
+    subprocess.run(  # noqa: S603
+        [  # noqa: S607
+            "make",
+            "--no-print-directory",
+            "configure",
+            f"BUILD_DIR={build_dir}",
+            f"ALDER_TITLE={title}",
+            "ALDER_SERVICES=web",
+            "ALDER_HOST=::1",
+            "ALDER_SERVER_NAME=alder.test",
+        ],
+        cwd=REPOSITORY,
+        check=True,
+    )
+
+    env = (build_dir / "alder.env").read_text()
+    nginx = (build_dir / "alder.nginx").read_text()
+    assert f"ALDER_TITLE={title}\n" in env
+    assert "ALDER_HOST=::1\n" in env
+    assert "proxy_pass http://[::1]:8080;" in nginx
+
+
+def test_local_example_overrides_server_name(
+    mock_env: None, tmp_path: Path
+) -> None:
+    """The documented local configuration enables the example nginx site."""
+    shutil.copytree(REPOSITORY / "deploy", tmp_path / "deploy")
+    shutil.copyfile(
+        tmp_path / "deploy" / "local.mk.example",
+        tmp_path / "deploy" / "local.mk",
+    )
+    subprocess.run(  # noqa: S603
+        [  # noqa: S607
+            "make",
+            "--no-print-directory",
+            "-f",
+            str(REPOSITORY / "Makefile"),
+            "configure",
+            "ALDER_SERVICES=web",
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
+
+    nginx = (tmp_path / "build" / "deploy" / "alder.nginx").read_text()
+    assert "server_name alder.example.com;" in nginx

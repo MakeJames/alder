@@ -32,12 +32,35 @@ jobs:
           set -euo pipefail
           export ALDER_HOME="$RUNNER_TEMP/alder"
           export ALDER_STATE="$RUNNER_TEMP/alder-state"
+          export ALDER_CONFIG="$RUNNER_TEMP/alder-config"
+          export SYSTEMD_DIR="$RUNNER_TEMP/alder-systemd"
+          export NGINX_AVAILABLE="$RUNNER_TEMP/alder-nginx-available"
+          export NGINX_ENABLED="$RUNNER_TEMP/alder-nginx-enabled"
           export ALDER_USER="$(id -un)"
           export ALDER_GROUP="$(id -gn)"
           export ALDER_PYTHON="$(command -v python)"
           export ALDER_PORT="$(python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+          export SYSTEMCTL_LOG="$RUNNER_TEMP/alder-systemctl.log"
+          export SUDO="$RUNNER_TEMP/alder-sudo"
+          cat > "$SUDO" <<'EOF'
+          #!/bin/sh
+          if [ "$1" = systemctl ]; then
+            printf '%s\n' "$*" >> "$SYSTEMCTL_LOG"
+            exit 0
+          fi
+          exec sudo "$@"
+          EOF
+          chmod +x "$SUDO"
+          mkdir -p "$SYSTEMD_DIR"
 
-          make install configure activate
+          make deploy ALDER_SERVER_NAME= ALDER_SERVICES='web scheduler'
+          printf 'TEST_SECRET=preserved\n' | sudo tee "$ALDER_CONFIG/alder.secrets" > /dev/null
+          printf 'state preserved\n' > "$ALDER_STATE/smoke-state"
+          make deploy ALDER_SERVER_NAME= ALDER_SERVICES='web scheduler'
+          printf 'TEST_SECRET=preserved\n' | sudo cmp - "$ALDER_CONFIG/alder.secrets"
+          printf 'state preserved\n' | cmp - "$ALDER_STATE/smoke-state"
+          test "$(grep -Fxc 'systemctl restart alder-web.service' "$SYSTEMCTL_LOG")" -eq 2
+          test "$(grep -Fxc 'systemctl restart alder-scheduler.service' "$SYSTEMCTL_LOG")" -eq 2
           cd "$RUNNER_TEMP"
           "$ALDER_HOME/current/.venv/bin/python" -m alder.scheduler --once
           "$ALDER_HOME/current/.venv/bin/python" -m alder.web &

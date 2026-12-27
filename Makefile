@@ -96,7 +96,7 @@ install-user:
 install: build install-user
 	$(SUDO) install -d -o root -g root "$(RELEASES_DIR)" "$(RELEASE_DIR)"
 	$(SUDO) install -d -o "$(ALDER_USER)" -g "$(ALDER_GROUP)" "$(ALDER_STATE)"
-	$(SUDO) $(UV) venv --python "$(ALDER_PYTHON)" "$(VENV)"
+	$(SUDO) $(UV) venv --allow-existing --python "$(ALDER_PYTHON)" "$(VENV)"
 	$(SUDO) $(UV) pip install --python "$(VENV)" --reinstall \
 		$(DIST_DIR)/alder-*.whl
 
