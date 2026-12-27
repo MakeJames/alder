@@ -3,10 +3,43 @@ set dotenv-path := ".env"
 set dotenv-override := false
 
 dev:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    uv sync --locked --all-groups
+
+    pids=()
+
+    cleanup() {
+        if ((${#pids[@]})); then
+            kill -TERM "${pids[@]}" 2>/dev/null || true
+            wait "${pids[@]}" 2>/dev/null || true
+        fi
+    }
+
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    uv run --no-sync python -m alder.web --reload &
+    pids+=("$!")
+
+    uv run --no-sync python -m alder.scheduler &
+    pids+=("$!")
+
+    wait -n "${pids[@]}"
+
+dev-scheduler:
+    uv run python -m alder.scheduler
+
+dev-web:
     uv run python -m alder.web --reload
 
 serve:
     uv run python -m alder.web
+
+evaluate:
+    uv run python -m alder.scheduler --once
 
 setup-ci:
     uv sync --locked --all-groups
