@@ -10,45 +10,27 @@ should be considered unstable or subject to significant change.
 
 Use at your own risk.
 
-TBC
+### Deployment
 
-## Application Structure
-
-Alder is a configurable monolith.
-The application is structured as a single package
-with several entrypoints for different services.
-These entrypoints are defined in the `__main__.py` files of each subpackage.
-
-Each entrypoint runs independently,
-but shares the same configuration and database.
-It is possible to run both the web application
-and the scheduler application on the same machine, or on different machines.
-
-Use the Makefile to configure the deployment configuration.
-
-### Web Application
-
-The front end web application is served from the `alder.web` package.
-Uvicorn run time environment is started dynamically
-from the `__main__.py` entrypoint.
+Clone the repository.
+Copy `deploy/local.mk.example` to `deploy/local.mk`
+to set local deployment options.
+By default both web and background services are deployed.
+You can deploy the web service, background scheduler, or both with:
 
 ```bash
-uv run python -m alder.web
+make deploy ALDER_SERVICES=web ALDER_SERVER_NAME=alder.example.com
+make deploy ALDER_SERVICES=scheduler
+make deploy
 ```
 
-### Scheduler Application
+Set `ALDER_SERVER_NAME` to configure nginx for the web service.
+Sensitive information should live outside of vc
+and are expected in `/etc/alder/alder.secrets` as `KEY=value` entries.
+Deployment preserves existing secrets and state.
 
-The scheduler application moves tasks,
-or process heavy jobs to a background process.
-
-This moves resource, or time intensive jobs
-out from the render path of the web application,
-and allows for them to be processed in the background.
-
-```bash
-uv run python -m alder.scheduler
-```
-
+Use `make upgrade`, `make rollback RELEASE=<version>`,
+or `make disable` to manage an installation.
 
 ## Contributing
 
@@ -81,3 +63,10 @@ uv tool install rust-just
 ```
 
 For available commands run: `uv run just --list`.
+
+### Application entrypoints
+
+```bash
+uv run python -m alder.web        # Web application
+uv run python -m alder.scheduler  # Background scheduler
+```

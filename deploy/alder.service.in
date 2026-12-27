@@ -1,0 +1,23 @@
+[Unit]
+Description=Alder @SERVICE@ service
+After=network.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@STATE@
+EnvironmentFile=@CONFIG@/alder.env
+EnvironmentFile=-@CONFIG@/alder.secrets
+ExecStart=@CURRENT@/.venv/bin/python -m alder.@SERVICE@
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=@STATE@
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
