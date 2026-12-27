@@ -5,7 +5,13 @@ import sys
 from logging.config import dictConfig
 from typing import Literal
 
+import click
 import structlog
+from structlog.dev import (
+    Column,
+    ConsoleRenderer,
+    plain_traceback,
+)
 from structlog.stdlib import ProcessorFormatter
 from structlog.typing import EventDict, Processor, WrappedLogger
 
@@ -18,6 +24,41 @@ type LogLevel = Literal[
     "ERROR",
     "CRITICAL",
 ]
+
+
+def make_console_renderer() -> ConsoleRenderer:
+    """Construct the console renderer."""
+    colors = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+
+    runtime_colors = {
+        "web": "cyan",
+        "scheduler": "magenta",
+    }
+
+    def format_runtime(key: str, value: object) -> str:
+        """Format the runtime identifier."""
+        label = f"[{value!s:^9}]"
+
+        if not colors:
+            return label
+
+        return click.style(
+            label,
+            fg=runtime_colors.get(str(value)),
+            bold=True,
+        )
+
+    renderer = ConsoleRenderer(
+        colors=colors,
+        exception_formatter=plain_traceback,
+    )
+
+    renderer.columns = [
+        Column("runtime", format_runtime),
+        *renderer.columns,
+    ]
+
+    return renderer
 
 
 def make_formatter(
@@ -84,12 +125,7 @@ def make_formatter(
             ]
         )
     else:
-        processors.append(
-            structlog.dev.ConsoleRenderer(
-                colors=(sys.stdout.isatty() and "NO_COLOR" not in os.environ),
-                exception_formatter=(structlog.dev.plain_traceback),
-            )
-        )
+        processors.append(make_console_renderer())
 
     return ProcessorFormatter(
         foreign_pre_chain=shared_processors,

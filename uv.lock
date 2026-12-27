@@ -11,6 +11,7 @@ name = "alder"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "click" },
     { name = "fastapi" },
     { name = "jinja2" },
     { name = "pydantic" },
@@ -35,6 +36,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "click", specifier = ">=8.5.1" },
     { name = "fastapi", specifier = ">=0.168.4" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "pydantic", specifier = ">=2.14.4" },
