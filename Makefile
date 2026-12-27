@@ -1,8 +1,9 @@
 include deploy/defaults.mk
 -include deploy/local.mk
 
-PROJECT_VERSION := $(shell uv version --short 2>/dev/null)
+UV ?= $(shell command -v uv 2>/dev/null)
 
+PROJECT_VERSION := $(shell $(UV) version --short 2>/dev/null)
 BUILD_DIR := build/deploy
 DIST_DIR := dist
 
@@ -10,8 +11,6 @@ RELEASES_DIR := $(ALDER_HOME)/releases
 RELEASE_DIR := $(RELEASES_DIR)/$(PROJECT_VERSION)
 VENV := $(RELEASE_DIR)/.venv
 CURRENT := $(ALDER_HOME)/current
-
-UV ?= $(shell command -v uv 2>/dev/null)
 
 .PHONY: \
 	build \
