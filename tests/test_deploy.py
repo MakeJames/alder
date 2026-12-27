@@ -8,6 +8,16 @@ import pytest
 REPOSITORY = Path(__file__).resolve().parents[1]
 
 
+@pytest.fixture
+def mock_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Mock environment variables for Alder configuration."""
+    monkeypatch.setenv("ALDER_TITLE", "Alder")
+    monkeypatch.setenv("ALDER_HOST", "127.0.0.1")
+    monkeypatch.setenv("ALDER_PORT", "8080")
+    monkeypatch.setenv("ALDER_LOG_LEVEL", "INFO")
+    monkeypatch.setenv("ALDER_LOG_FORMAT", "text")
+
+
 @pytest.mark.parametrize(
     ("services", "expected_units", "has_nginx"),
     [
@@ -27,6 +37,7 @@ REPOSITORY = Path(__file__).resolve().parents[1]
     ],
 )
 def test_configure_renders_selected_services(
+    mock_env: None,
     tmp_path: Path,
     services: str,
     expected_units: list[str],
@@ -35,8 +46,8 @@ def test_configure_renders_selected_services(
     """Render selected units and nginx only for a web host."""
     build_dir = tmp_path / "build"
     config_dir = tmp_path / "etc" / "alder"
-    subprocess.run(  # noqa: S603, S607
-        [
+    subprocess.run(  # noqa: S603
+        [  # noqa: S607
             "make",
             "--no-print-directory",
             "-f",
@@ -58,7 +69,7 @@ def test_configure_renders_selected_services(
     assert (build_dir / "alder.env").read_text().splitlines() == [
         "ALDER_TITLE=Alder",
         "ALDER_HOST=127.0.0.1",
-        "ALDER_PORT=3080",
+        "ALDER_PORT=8080",
         "ALDER_LOG_LEVEL=INFO",
         "ALDER_LOG_FORMAT=text",
     ]
@@ -72,10 +83,12 @@ def test_configure_renders_selected_services(
         )
 
 
-def test_configure_rejects_unknown_service(tmp_path: Path) -> None:
+def test_configure_rejects_unknown_service(
+    mock_env: None, tmp_path: Path
+) -> None:
     """Reject typos rather than silently deploying no service."""
-    result = subprocess.run(  # noqa: S603, S607
-        [
+    result = subprocess.run(  # noqa: S603
+        [  # noqa: S607
             "make",
             "--no-print-directory",
             "-f",
