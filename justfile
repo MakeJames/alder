@@ -8,6 +8,12 @@ dev:
 serve:
     uv run python -m alder.web
 
+scheduler:
+    uv run python -m alder.scheduler
+
+scheduler-once:
+    uv run python -m alder.scheduler --once
+
 setup-ci:
     uv sync --locked --all-groups
     npm ci

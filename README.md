@@ -43,3 +43,17 @@ uv tool install rust-just
 ```
 
 For available commands run: `uv run just --list`.
+
+### Runtime entry points
+
+Run both runtimes independently from the same Alder installation.
+
+```bash
+uv run python -m alder.web
+uv run python -m alder.scheduler
+uv run python -m alder.scheduler --once
+```
+
+The scheduler stays idle until stopped.
+Its `--once` mode exits without evaluating household state.
+The `just scheduler` and `just scheduler-once` recipes use the existing `.env`.
