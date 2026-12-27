@@ -1,6 +1,6 @@
 # Alder
 
-Alder is a companion house cleaning,
+GAlder is a companion house cleaning,
 maintenance and diary manager for busy connected houses.
 
 ## Installation and Deployment
@@ -73,11 +73,13 @@ uv run python -m alder.scheduler  # Background scheduler
 
 ### Release verification
 
-Release tags must match the project version, prefixed with `v`
-(for example, `v0.1.0`). The release workflow checks the lockfile,
-builds the wheel, installs it into a clean environment, and smoke-tests
-the app outside the checkout. The validated wheel is retained as a workflow
-artifact for 90 days.
+Release tags must match the project version,
+prefixed with `v` (for example, `v0.1.0`).
+The release workflow checks the lockfile,
+builds the wheel,
+installs it into a clean environment,
+and smoke-tests the app outside the checkout.
+The validated wheel is retained as a workflow artifact for 90 days.
 
 To reproduce the wheel checks locally:
 
