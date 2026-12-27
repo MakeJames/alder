@@ -24,3 +24,9 @@ async def read_root(request: Request) -> HTMLResponse:
         name="index.html",
         context={"request": {}},
     )
+
+
+@router.get("/health")
+async def health_check() -> dict:
+    """Health check endpoint."""
+    return {"status": "ok"}
