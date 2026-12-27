@@ -12,8 +12,11 @@ Use at your own risk.
 
 ### Deployment
 
-Copy `deploy/local.mk.example` to the ignored `deploy/local.mk` to set local
-deployment options. The default installs both services:
+Clone the repository.
+Copy `deploy/local.mk.example` to `deploy/local.mk`
+to set local deployment options.
+By default both web and background services are deployed.
+You can deploy the web service, background scheduler, or both with:
 
 ```bash
 make deploy ALDER_SERVICES=web ALDER_SERVER_NAME=alder.example.com
@@ -21,17 +24,13 @@ make deploy ALDER_SERVICES=scheduler
 make deploy
 ```
 
-Set `ALDER_SERVER_NAME` to configure nginx for the web service. Put credentials
-in `/etc/alder/alder.secrets` as `KEY=value` entries. Deployment preserves
-existing secrets and state. Use `make upgrade`, `make rollback RELEASE=<version>`,
+Set `ALDER_SERVER_NAME` to configure nginx for the web service.
+Sensitive information should live outside of vc
+and are expected in `/etc/alder/alder.secrets` as `KEY=value` entries.
+Deployment preserves existing secrets and state.
+
+Use `make upgrade`, `make rollback RELEASE=<version>`,
 or `make disable` to manage an installation.
-
-## Application entrypoints
-
-```bash
-uv run python -m alder.web        # Web application
-uv run python -m alder.scheduler  # Background scheduler
-```
 
 ## Contributing
 
@@ -64,3 +63,10 @@ uv tool install rust-just
 ```
 
 For available commands run: `uv run just --list`.
+
+### Application entrypoints
+
+```bash
+uv run python -m alder.web        # Web application
+uv run python -m alder.scheduler  # Background scheduler
+```
