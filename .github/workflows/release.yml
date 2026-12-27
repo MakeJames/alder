@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+
+      - name: Validate release tag
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          expected_tag = f"v{project['version']}"
+          if os.environ["RELEASE_TAG"] != expected_tag:
+              raise SystemExit(
+                  f"Release tag must be {expected_tag}, "
+                  f"not {os.environ['RELEASE_TAG']}"
+              )
+          PY
+
+      - name: Validate lockfile
+        run: uv lock --check
+
+      - name: Build wheel
+        run: uv build --wheel --out-dir dist
+
+      - name: Install and smoke-test wheel
+        run: |
+          uv venv "$RUNNER_TEMP/alder-wheel-venv"
+          uv pip install \
+            --python "$RUNNER_TEMP/alder-wheel-venv/bin/python" \
+            dist/alder-*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/alder-wheel-venv/bin/python" \
+            "$GITHUB_WORKSPACE/scripts/smoke_wheel.py"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alder-${{ github.ref_name }}-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 90

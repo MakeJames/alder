@@ -70,3 +70,23 @@ For available commands run: `uv run just --list`.
 uv run python -m alder.web        # Web application
 uv run python -m alder.scheduler  # Background scheduler
 ```
+
+### Release verification
+
+Release tags must match the project version, prefixed with `v`
+(for example, `v0.1.0`). The release workflow checks the lockfile,
+builds the wheel, installs it into a clean environment, and smoke-tests
+the app outside the checkout. The validated wheel is retained as a workflow
+artifact for 90 days.
+
+To reproduce the wheel checks locally:
+
+```bash
+REPO="$(pwd)"
+uv lock --check
+uv build --wheel --out-dir dist
+uv venv /tmp/alder-wheel-venv
+uv pip install --python /tmp/alder-wheel-venv/bin/python dist/alder-*.whl
+cd /tmp
+/tmp/alder-wheel-venv/bin/python "$REPO/scripts/smoke_wheel.py"
+```
