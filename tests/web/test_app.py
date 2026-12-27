@@ -39,3 +39,10 @@ def test_create_app_with_custom_settings() -> None:
     app = create_app(settings=settings)
     assert app is not None
     assert app.title == "Custom Title"
+
+
+def test_health_endpoint(session_client: TestClient) -> None:
+    """R-BICEP: Right."""
+    response = session_client.get("/health")
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {"status": "ok"}
