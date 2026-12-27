@@ -19,7 +19,9 @@ def main() -> None:
     """Start the installed app and check its public endpoints."""
     repository = Path(__file__).resolve().parents[1]
     if Path.cwd().is_relative_to(repository):
-        raise SystemExit("Run this smoke test from outside the source checkout.")
+        raise SystemExit(
+            "Run this smoke test from outside the source checkout."
+        )
 
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -46,7 +48,7 @@ def main() -> None:
                 raise RuntimeError("The installed Alder web app exited early.")
             try:
                 health = fetch(base_url, "/health")
-            except (TimeoutError, URLError):
+            except TimeoutError, URLError:
                 time.sleep(0.25)
                 continue
             if health != b'{"status":"ok"}':
