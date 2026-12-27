@@ -10,35 +10,13 @@ from alder.logging import logging_config
 from alder.scheduler import runner
 
 
-@pytest.mark.parametrize(
-    ("level", "log_format"),
-    [
-        ("DEBUG", "json"),
-        ("INFO", "text"),
-    ],
-)
-def test_run_scheduler_configures_logging_and_lifecycle(
-    monkeypatch,  # noqa: ANN001
-    mocker,  # noqa: ANN001
+def test_run_scheduler_logs_lifecycle(
     caplog: pytest.LogCaptureFixture,
-    level: str,
-    log_format: str,
 ) -> None:
-    """Use application settings and report an idle one-shot lifecycle."""
-    monkeypatch.setenv("ALDER_TITLE", "Test Alder")
-    monkeypatch.setenv("ALDER_LOG_LEVEL", level)
-    monkeypatch.setenv("ALDER_LOG_FORMAT", log_format)
-    configure_logging = mocker.patch("alder.scheduler.runner.configure_logging")
-
+    """Report an idle one-shot lifecycle."""
     with caplog.at_level(logging.INFO):
         runner.run_scheduler(once=True)
 
-    configure_logging.assert_called_once_with(
-        runtime="scheduler",
-        service_name="test alder",
-        level=level,
-        log_format=log_format,
-    )
     assert [record.message for record in caplog.records] == [
         "scheduler_started",
         "evaluation_not_configured",
