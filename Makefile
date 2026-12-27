@@ -64,8 +64,9 @@ configure:
 			-e "s|@SERVICE@|$$service|g" \
 			deploy/alder.service.in > "$(BUILD_DIR)/alder-$$service.service" || exit 1; \
 	done
-	@sed \
-		-e 's|@TITLE@|$(ALDER_TITLE)|g' \
+	@title=$$(printf '%s' '$(subst ','"'"',$(ALDER_TITLE))' | sed 's/[\\&|]/\\&/g'); \
+	sed \
+		-e "s|@TITLE@|$$title|g" \
 		-e 's|@HOST@|$(ALDER_HOST)|g' \
 		-e 's|@PORT@|$(ALDER_PORT)|g' \
 		-e 's|@LOG_LEVEL@|$(ALDER_LOG_LEVEL)|g' \
