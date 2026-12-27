@@ -76,7 +76,7 @@ configure:
 		echo " $(ALDER_SERVICES) " | grep -q " web "; then \
 		sed \
 			-e 's|@SERVER_NAME@|$(ALDER_SERVER_NAME)|g' \
-			-e 's|@HOST@|$(ALDER_HOST)|g' \
+			-e 's|@HOST@|$(if $(findstring :,$(ALDER_HOST)),[$(ALDER_HOST)],$(ALDER_HOST))|g' \
 			-e 's|@PORT@|$(ALDER_PORT)|g' \
 			deploy/alder.nginx.in > "$(BUILD_DIR)/alder.nginx"; \
 	else \
