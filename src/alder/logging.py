@@ -14,7 +14,7 @@ type LogFormat = Literal["text", "json"]
 type LogLevel = Literal[
     "DEBUG",
     "INFO",
-    "WARNING",
+    "WARN",
     "ERROR",
     "CRITICAL",
 ]
