@@ -1,0 +1,57 @@
+name: Deployment smoke test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+
+      - name: Test deployment configuration
+        run: uv run --locked --group test pytest -o addopts= tests/test_deploy.py
+
+      - name: Install and smoke test release
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ALDER_HOME="$RUNNER_TEMP/alder"
+          export ALDER_STATE="$RUNNER_TEMP/alder-state"
+          export ALDER_USER="$(id -un)"
+          export ALDER_GROUP="$(id -gn)"
+          export ALDER_PYTHON="$(command -v python)"
+          export ALDER_PORT="$(python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+
+          make install configure activate
+          cd "$RUNNER_TEMP"
+          "$ALDER_HOME/current/.venv/bin/python" -m alder.scheduler --once
+          "$ALDER_HOME/current/.venv/bin/python" -m alder.web &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true; wait "$web_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent --output /dev/null "http://127.0.0.1:$ALDER_PORT/"; then
+              exit 0
+            fi
+            if ! kill -0 "$web_pid" 2>/dev/null; then
+              echo "Web service exited before becoming ready" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "Web service did not become ready" >&2
+          exit 1
