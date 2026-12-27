@@ -1,0 +1,94 @@
+"""Test deployment configuration rendering."""
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize(
+    ("services", "expected_units", "has_nginx"),
+    [
+        pytest.param("web", ["alder-web.service"], True, id="web"),
+        pytest.param(
+            "scheduler",
+            ["alder-scheduler.service"],
+            False,
+            id="scheduler",
+        ),
+        pytest.param(
+            "web scheduler",
+            ["alder-web.service", "alder-scheduler.service"],
+            True,
+            id="both",
+        ),
+    ],
+)
+def test_configure_renders_selected_services(
+    tmp_path: Path,
+    services: str,
+    expected_units: list[str],
+    has_nginx: bool,
+) -> None:
+    """Render selected units and nginx only for a web host."""
+    build_dir = tmp_path / "build"
+    config_dir = tmp_path / "etc" / "alder"
+    subprocess.run(  # noqa: S603, S607
+        [
+            "make",
+            "--no-print-directory",
+            "-f",
+            str(REPOSITORY / "Makefile"),
+            "configure",
+            f"BUILD_DIR={build_dir}",
+            f"ALDER_SERVICES={services}",
+            f"ALDER_CONFIG={config_dir}",
+            "ALDER_SERVER_NAME=alder.test",
+        ],
+        cwd=REPOSITORY,
+        check=True,
+    )
+
+    rendered_units = sorted(
+        path.name for path in build_dir.glob("alder-*.service")
+    )
+    assert rendered_units == sorted(expected_units)
+    assert (build_dir / "alder.env").read_text().splitlines() == [
+        "ALDER_TITLE=Alder",
+        "ALDER_HOST=127.0.0.1",
+        "ALDER_PORT=3080",
+        "ALDER_LOG_LEVEL=INFO",
+        "ALDER_LOG_FORMAT=text",
+    ]
+    assert (build_dir / "alder.nginx").exists() is has_nginx
+    for unit in build_dir.glob("alder-*.service"):
+        service = unit.stem.removeprefix("alder-")
+        assert f"python -m alder.{service}" in unit.read_text()
+        assert f"EnvironmentFile={config_dir}/alder.env" in unit.read_text()
+        assert (
+            f"EnvironmentFile=-{config_dir}/alder.secrets" in unit.read_text()
+        )
+
+
+def test_configure_rejects_unknown_service(tmp_path: Path) -> None:
+    """Reject typos rather than silently deploying no service."""
+    result = subprocess.run(  # noqa: S603, S607
+        [
+            "make",
+            "--no-print-directory",
+            "-f",
+            str(REPOSITORY / "Makefile"),
+            "configure",
+            f"BUILD_DIR={tmp_path / 'build'}",
+            "ALDER_SERVICES=worker",
+        ],
+        cwd=REPOSITORY,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "Unknown Alder service: worker" in result.stdout

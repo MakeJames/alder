@@ -1,7 +1,7 @@
 include deploy/defaults.mk
 -include deploy/local.mk
 
-PROJECT_VERSION := $(shell uv version --short)
+PROJECT_VERSION := $(shell uv version --short 2>/dev/null)
 
 BUILD_DIR := build/deploy
 DIST_DIR := dist
@@ -49,6 +49,9 @@ clean: check-uv
 
 configure:
 	@mkdir -p "$(BUILD_DIR)"
+	@test -n "$(strip $(ALDER_SERVICES))" || { \
+		echo "ALDER_SERVICES must include web, scheduler, or both."; exit 1; \
+	}
 	@for service in $(ALDER_SERVICES); do \
 		case "$$service" in web|scheduler) ;; \
 			*) echo "Unknown Alder service: $$service"; exit 1 ;; \
@@ -62,13 +65,13 @@ configure:
 			-e "s|@SERVICE@|$$service|g" \
 			deploy/alder.service.in > "$(BUILD_DIR)/alder-$$service.service" || exit 1; \
 	done
-	@printf '%s\n' \
-		'ALDER_TITLE=$(ALDER_TITLE)' \
-		'ALDER_HOST=$(ALDER_HOST)' \
-		'ALDER_PORT=$(ALDER_PORT)' \
-		'ALDER_LOG_LEVEL=$(ALDER_LOG_LEVEL)' \
-		'ALDER_LOG_FORMAT=$(ALDER_LOG_FORMAT)' \
-		> "$(BUILD_DIR)/alder.env"
+	@sed \
+		-e 's|@TITLE@|$(ALDER_TITLE)|g' \
+		-e 's|@HOST@|$(ALDER_HOST)|g' \
+		-e 's|@PORT@|$(ALDER_PORT)|g' \
+		-e 's|@LOG_LEVEL@|$(ALDER_LOG_LEVEL)|g' \
+		-e 's|@LOG_FORMAT@|$(ALDER_LOG_FORMAT)|g' \
+		deploy/alder.env.in > "$(BUILD_DIR)/alder.env"
 	@if [ -n "$(ALDER_SERVER_NAME)" ] && \
 		echo " $(ALDER_SERVICES) " | grep -q " web "; then \
 		sed \
@@ -91,8 +94,8 @@ install-user:
 	fi
 
 install: build install-user
-	$(SUDO) install -d -o "$(ALDER_USER)" -g "$(ALDER_GROUP)" \
-		"$(RELEASE_DIR)" "$(ALDER_STATE)"
+	$(SUDO) install -d -o root -g root "$(RELEASES_DIR)" "$(RELEASE_DIR)"
+	$(SUDO) install -d -o "$(ALDER_USER)" -g "$(ALDER_GROUP)" "$(ALDER_STATE)"
 	$(SUDO) $(UV) venv --python "$(ALDER_PYTHON)" "$(VENV)"
 	$(SUDO) $(UV) pip install --python "$(VENV)" --reinstall \
 		$(DIST_DIR)/alder-*.whl
@@ -114,8 +117,12 @@ install-config: configure install-user
 			"$(SYSTEMD_DIR)/alder-$$service.service" || exit 1; \
 	done
 	@if [ -f "$(BUILD_DIR)/alder.nginx" ]; then \
+		$(SUDO) install -d "$(NGINX_AVAILABLE)" "$(NGINX_ENABLED)"; \
 		$(SUDO) install -o root -g root -m 0644 \
 			"$(BUILD_DIR)/alder.nginx" "$(NGINX_AVAILABLE)/alder"; \
+	elif [ -e "$(NGINX_AVAILABLE)/alder" ] || \
+		[ -L "$(NGINX_AVAILABLE)/alder" ]; then \
+		$(SUDO) rm "$(NGINX_AVAILABLE)/alder"; \
 	fi
 
 activate:
@@ -126,8 +133,18 @@ activate:
 
 enable: install-config
 	$(SUDO) systemctl daemon-reload
-	@for service in $(ALDER_SERVICES); do \
-		$(SUDO) systemctl enable --now "alder-$$service.service" || exit 1; \
+	@for service in web scheduler; do \
+		case " $(ALDER_SERVICES) " in \
+			*" $$service "*) \
+				$(SUDO) systemctl enable --now "alder-$$service.service" || exit 1 ;; \
+			*) \
+				if $(SUDO) systemctl is-active --quiet "alder-$$service.service"; then \
+					$(SUDO) systemctl stop "alder-$$service.service" || exit 1; \
+				fi; \
+				if $(SUDO) systemctl is-enabled --quiet "alder-$$service.service"; then \
+					$(SUDO) systemctl disable "alder-$$service.service" || exit 1; \
+				fi ;; \
+		esac; \
 	done
 	@if [ -f "$(BUILD_DIR)/alder.nginx" ]; then \
 		$(SUDO) ln -sfn "$(NGINX_AVAILABLE)/alder" \
@@ -138,9 +155,15 @@ enable: install-config
 		$(SUDO) nginx -t && $(SUDO) systemctl reload nginx; \
 	fi
 
-deploy: install install-config activate enable
+deploy:
+	$(MAKE) install
+	$(MAKE) install-config
+	$(MAKE) activate
+	$(MAKE) enable
 
-upgrade: install activate
+upgrade:
+	$(MAKE) install
+	$(MAKE) activate
 	@for service in $(ALDER_SERVICES); do \
 		if $(SUDO) systemctl is-active --quiet "alder-$$service.service"; then \
 			$(SUDO) systemctl restart "alder-$$service.service" || exit 1; \
