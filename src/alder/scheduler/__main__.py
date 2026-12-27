@@ -30,7 +30,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         level=args.log_level,
         log_format=settings.log_format,
     )
-    run_scheduler(once=args.once)
+    run_scheduler(once=args.once, configure_logging=False)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ def test_main_defaults_to_long_running_mode(mocker) -> None:  # noqa: ANN001
 
     main([])
 
-    run_scheduler.assert_called_once_with(once=False)
+    run_scheduler.assert_called_once_with(once=False, configure_logging=False)
 
 
 def test_main_accepts_once_argument(mocker) -> None:  # noqa: ANN001
@@ -22,7 +22,7 @@ def test_main_accepts_once_argument(mocker) -> None:  # noqa: ANN001
 
     main(["--once"])
 
-    run_scheduler.assert_called_once_with(once=True)
+    run_scheduler.assert_called_once_with(once=True, configure_logging=False)
 
 
 @pytest.mark.parametrize(
