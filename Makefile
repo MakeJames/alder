@@ -135,7 +135,8 @@ enable: install-config
 	@for service in web scheduler; do \
 		case " $(ALDER_SERVICES) " in \
 			*" $$service "*) \
-				$(SUDO) systemctl enable --now "alder-$$service.service" || exit 1 ;; \
+				$(SUDO) systemctl enable "alder-$$service.service" || exit 1; \
+				$(SUDO) systemctl restart "alder-$$service.service" || exit 1 ;; \
 			*) \
 				if $(SUDO) systemctl is-active --quiet "alder-$$service.service"; then \
 					$(SUDO) systemctl stop "alder-$$service.service" || exit 1; \
