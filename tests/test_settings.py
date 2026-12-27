@@ -1,5 +1,6 @@
 """Test application runtime settings."""
 
+from ipaddress import IPv4Address, ip_address
 from typing import Any
 
 import pytest
@@ -15,6 +16,8 @@ def set_env_vars(monkeypatch) -> None:  # noqa: ANN001
     monkeypatch.setenv("ALDER_VERSION", "0.1.0")
     monkeypatch.setenv("ALDER_LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("ALDER_LOG_FORMAT", "json")
+    monkeypatch.setenv("ALDER_HOST", "127.0.0.2")
+    monkeypatch.setenv("ALDER_PORT", "8005")
 
 
 @pytest.fixture
@@ -24,6 +27,8 @@ def clear_env_vars(monkeypatch) -> None:  # noqa: ANN001
     monkeypatch.delenv("ALDER_VERSION", raising=False)
     monkeypatch.delenv("ALDER_LOG_LEVEL", raising=False)
     monkeypatch.delenv("ALDER_LOG_FORMAT", raising=False)
+    monkeypatch.delenv("ALDER_HOST", raising=False)
+    monkeypatch.delenv("ALDER_PORT", raising=False)
 
 
 def test_app_settings_with_env_vars(set_env_vars: None) -> None:
@@ -33,6 +38,8 @@ def test_app_settings_with_env_vars(set_env_vars: None) -> None:
     assert settings.version == "0.1.0"
     assert settings.log_level == "DEBUG"
     assert settings.log_format == "json"
+    assert settings.host == IPv4Address("127.0.0.2")
+    assert settings.port == 8005  # noqa: PLR2004
 
 
 def test_app_settings_with_no_env_vars(clear_env_vars: None) -> None:
@@ -42,6 +49,8 @@ def test_app_settings_with_no_env_vars(clear_env_vars: None) -> None:
     assert settings.version == "0.1.0"
     assert settings.log_level == "INFO"
     assert settings.log_format == "text"
+    assert settings.host == IPv4Address("127.0.0.1")
+    assert settings.port == 3080  # noqa: PLR2004
 
 
 @pytest.mark.parametrize(
@@ -156,6 +165,51 @@ def test_app_settings_with_invalid_logging_env_vars(
     """R-BICEP: Right."""
     monkeypatch.setenv("ALDER_LOG_LEVEL", log_level)
     monkeypatch.setenv("ALDER_LOG_FORMAT", log_format)
+
+    with pytest.raises(ValidationError):
+        AppSettings()
+
+
+@pytest.mark.parametrize(
+    ("host", "port"),
+    [
+        pytest.param("127.0.0.1", 8080, id="valid_ipv4_host"),
+        pytest.param("::1", 8080, id="valid_ipv6_host"),
+        pytest.param("192.168.0.1", 8080, id="valid_ipv4_host_private"),
+        pytest.param("fe80::1", 8080, id="valid_ipv6_host_link_local"),
+    ],
+)
+def test_app_settings_with_various_host_port_env_vars(
+    monkeypatch,  # noqa: ANN001
+    host: str,
+    port: int,
+) -> None:
+    """R-BICEP: Right."""
+    monkeypatch.setenv("ALDER_HOST", host)
+    monkeypatch.setenv("ALDER_PORT", str(port))
+    settings = AppSettings()
+    assert settings.host == ip_address(host)
+    assert settings.port == port
+
+
+@pytest.mark.parametrize(
+    ("host", "port"),
+    [
+        pytest.param("invalid_host", 8080, id="invalid_host"),
+        pytest.param(None, 8080, id="none_host"),
+        pytest.param("127.0.0.1", None, id="none_port"),
+        pytest.param("127.0.1", 8080, id="invalid_ipv4_host"),
+        pytest.param("::g", 8080, id="invalid_ipv6_host"),
+    ],
+)
+def test_app_settings_with_invalid_host_port_env_vars(
+    monkeypatch,  # noqa: ANN001
+    host: str | None,
+    port: int | None,
+) -> None:
+    """R-BICEP: Right."""
+    monkeypatch.setenv("ALDER_HOST", str(host))
+    monkeypatch.setenv("ALDER_PORT", str(port))
 
     with pytest.raises(ValidationError):
         AppSettings()
