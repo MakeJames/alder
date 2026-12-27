@@ -10,7 +10,7 @@ log = structlog.get_logger(__name__)
 
 
 class Scheduler:
-    """Mange the Alder Scheduler runtime lifecycle.
+    """Manage the Alder Scheduler runtime lifecycle.
 
     Args:
         settings (AppSettings): The application settings.
