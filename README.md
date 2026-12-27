@@ -1,6 +1,6 @@
 # Alder
 
-GAlder is a companion house cleaning,
+Alder is a companion house cleaning,
 maintenance and diary manager for busy connected houses.
 
 ## Installation and Deployment
