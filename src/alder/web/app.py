@@ -4,38 +4,34 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
 
+from alder.settings import AppSettings
 from alder.web.routers import router
 
 
-class AppSettings(BaseModel):
-    """Application settings for the FastAPI application.
-
-    Attributes:
-        title (str): The title of the application.
-        version (str): The version of the application.
-
-    """
-
-    title: str
-    version: str
-
-    model_config = ConfigDict(frozen=True)
-
-
-def create_app(*, title: str = "Alder", version: str = "0.1.0") -> FastAPI:
+def create_app(*, settings: AppSettings | None = None) -> FastAPI:
     """Create and configures the FastAPI application instance.
 
+    This function initialises the FastAPI application.
+    By default, it disables the automatic documentation endpoints,
+    and mounts the static files and JavaScript directories.
+
+    Server settings can be provided via the `settings` parameter.
+    By default the application will load the configuration
+    from the environment.
+    See the .env.example file for the available configuration options.
+
     Args:
-        title (str): The title of the application.
-        version (str): The version of the application.
+        settings (AppSettings | None): Optional server settings.
+            If not provided, the application will load the configuration
+            from the environment.
 
     Returns:
         FastAPI: The configured FastAPI application instance.
 
     """
-    settings = AppSettings(title=title, version=version)
+    if settings is None:
+        settings = AppSettings()
 
     app = FastAPI(
         title=settings.title,
