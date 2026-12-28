@@ -1,12 +1,20 @@
 """The household module."""
 
+from enum import StrEnum
 from typing import Optional
 from zoneinfo import ZoneInfo
 
 import structlog
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 log = structlog.get_logger(__name__)
+
+
+class MembershipEvent(StrEnum):
+    """Membership events."""
+
+    JOINED = "membership.joined"
+    ENDED = "membership.ended"
 
 
 class Address(BaseModel):
@@ -107,52 +115,31 @@ class Member(BaseModel):
     phone: Optional[str] = Field(None, description="The member phone number.")
 
 
-class HouseholdMembers(BaseModel):
-    """A household members model.
+class Membership(BaseModel):
+    """An individual's participation in a household.
 
-    A lookup model for household memebers.
-    References a household ID and the member IDs
-    that belong to that household.
+    By strict definition, a person can only be a member of one household.
+    In Alder, it is possible for a user to be a member of multiple households.
+    The Membership model allows us to lifecycle a user's membership
+    in a household over time.
 
     Attributes:
+        membership_id: The membership ID.
         household_id: The household ID.
-        members: The household members.
-
-    """
-
-    household_id: str = Field(
-        description="The household ID.",
-        frozen=True,
-        pattern=r"^[a-zA-Z0-9_-]+$",
-    )
-    members: list[str] = Field(
-        description="The household members.",
-        min_length=1,
-    )
-
-
-class MemberHouseholds(BaseModel):
-    """A member households model.
-
-    A lookup model for households that a member belongs to.
-    By strict definition, people can only belong to one household.
-    However, in practice, people can belong to multiple households.
-    This model allows for that flexibility.
-
-    References the member ID and the household IDs
-    that the member belongs to.
-
-    Attributes:
         member_id: The member ID.
-        households: The member households.
+        joined_at: The date and time the membership began.
+        ended_at: The date and time the membership ended.
 
     """
 
-    member_id: str = Field(
-        description="The member ID.",
-        frozen=True,
-        pattern=r"^[a-zA-Z0-9_-]+$",
-    )
-    households: list[str] = Field(
-        description="The member households.",
-    )
+    membership_id: str = Field(frozen=True)
+    household_id: str = Field(frozen=True)
+    member_id: str = Field(frozen=True)
+
+    memebership_event: MembershipEvent = Field(frozen=True)
+    event_date: AwareDatetime = Field(frozen=True)
+
+    @property
+    def active(self) -> bool:
+        """Whether the membership remains active."""
+        return self.memebership_event == MembershipEvent.JOINED
