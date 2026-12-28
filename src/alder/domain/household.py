@@ -5,7 +5,13 @@ from typing import Optional
 from zoneinfo import ZoneInfo
 
 import structlog
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from alder.domain.shared import Identifier
 
@@ -16,7 +22,7 @@ class MembershipEvent(StrEnum):
     """Membership events."""
 
     JOINED = "membership.joined"
-    ENDED = "membership.ended"
+    LEFT = "membership.left"
 
 
 class Household(BaseModel):
@@ -49,7 +55,42 @@ class Household(BaseModel):
 
     household_id: Identifier = Field(frozen=True)
     name: str = Field(description="The household name.", min_length=1)
-    timezone: ZoneInfo = Field(ZoneInfo("Europe/London"), min_length=1)
+    timezone: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_timezone(cls, values: dict) -> dict:
+        """Validate the timezone."""
+        timezone = values.get("timezone")
+        if timezone is not None:
+            try:
+                ZoneInfo(timezone)
+            except Exception as e:
+                log.error(
+                    "Invalid timezone for household.",
+                    household_id=values.get("household_id"),
+                    timezone=timezone,
+                    error=str(e),
+                )
+                raise ValueError(f"Invalid timezone: {timezone}") from e
+        return values
+
+    @property
+    def tzinfo(self) -> ZoneInfo:
+        """Return the timezone as a ZoneInfo object."""
+        if self.timezone is None:
+            log.warning(
+                "Household timezone is None, defaulting to UTC.",
+                household_id=self.household_id,
+            )
+            return ZoneInfo("UTC")
+        return ZoneInfo(self.timezone)
+
+    model_config = ConfigDict(
+        validate_assignment=True,
+        str_strip_whitespace=True,
+        validate_default=True,
+    )
 
 
 class Member(BaseModel):
@@ -63,7 +104,7 @@ class Member(BaseModel):
 
     """
 
-    member_id: str = Field(frozen=True)
+    member_id: str = Field(frozen=True, min_length=1)
     name: str = Field(min_length=1)
 
     email: Optional[str] = None
