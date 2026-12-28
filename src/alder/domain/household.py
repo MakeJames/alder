@@ -7,6 +7,8 @@ from zoneinfo import ZoneInfo
 import structlog
 from pydantic import AwareDatetime, BaseModel, Field
 
+from alder.domain.shared import Identifier
+
 log = structlog.get_logger(__name__)
 
 
@@ -34,11 +36,7 @@ class Address(BaseModel):
 
     """
 
-    address_id: str = Field(
-        description="The address ID.",
-        frozen=True,
-        pattern=r"^[a-zA-Z0-9_-]+$",
-    )
+    address_id: Identifier = Field(frozen=True)
     line_1: str = Field(description="The street address.", min_length=1)
     line_2: Optional[str] = Field(None, description="Line 2 of the address.")
     line_3: Optional[str] = Field(None, description="Line 3 of the address.")
@@ -76,11 +74,7 @@ class Household(BaseModel):
 
     """
 
-    household_id: str = Field(
-        description="The household ID.",
-        frozen=True,
-        pattern=r"^[a-zA-Z0-9_-]+$",
-    )
+    household_id: Identifier = Field(frozen=True)
     name: str = Field(description="The household name.", min_length=1)
     timezone: ZoneInfo = Field(description="The household timezone.")
 
@@ -101,18 +95,11 @@ class Member(BaseModel):
 
     """
 
-    member_id: str = Field(
-        description="The member ID.",
-        frozen=True,
-        pattern=r"^[a-zA-Z0-9_-]+$",
-    )
-    name: str = Field(
-        description="The member name.",
-        min_length=1,
-    )
+    member_id: str = Field(frozen=True)
+    name: str = Field(min_length=1)
 
-    email: Optional[str] = Field(None, description="The member email.")
-    phone: Optional[str] = Field(None, description="The member phone number.")
+    email: Optional[str] = None
+    phone: Optional[str] = None
 
 
 class Membership(BaseModel):
@@ -127,14 +114,14 @@ class Membership(BaseModel):
         membership_id: The membership ID.
         household_id: The household ID.
         member_id: The member ID.
-        joined_at: The date and time the membership began.
-        ended_at: The date and time the membership ended.
+        memebership_event: The membership event.
+        event_date: The date of the membership event.
 
     """
 
-    membership_id: str = Field(frozen=True)
-    household_id: str = Field(frozen=True)
-    member_id: str = Field(frozen=True)
+    membership_id: Identifier = Field(frozen=True)
+    household_id: Identifier = Field(frozen=True)
+    member_id: Identifier = Field(frozen=True)
 
     memebership_event: MembershipEvent = Field(frozen=True)
     event_date: AwareDatetime = Field(frozen=True)
