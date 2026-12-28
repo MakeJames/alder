@@ -177,6 +177,8 @@ class TestMember:
         [
             pytest.param("", "John Smith", id="empty member_id"),
             pytest.param("member-1", "", id="empty name"),
+            pytest.param("person/1", "John Smith", id="invalid member_id"),
+            pytest.param("!", "John Smith", id="invalid member_id"),
         ],
     )
     def test_member_creation_invalid(self, member_id: str, name: str) -> None:

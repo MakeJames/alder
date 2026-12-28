@@ -104,7 +104,7 @@ class Member(BaseModel):
 
     """
 
-    member_id: str = Field(frozen=True, min_length=1)
+    member_id: Identifier = Field(frozen=True, min_length=1)
     name: str = Field(min_length=1)
 
     email: Optional[str] = None
