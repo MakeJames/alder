@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 from typing import Optional
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import structlog
 from pydantic import (
@@ -10,7 +10,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    model_validator,
+    field_validator,
 )
 
 from alder.domain.shared import Identifier
@@ -57,23 +57,19 @@ class Household(BaseModel):
     name: str = Field(description="The household name.", min_length=1)
     timezone: Optional[str] = None
 
-    @model_validator(mode="before")
+    @field_validator("timezone")
     @classmethod
-    def validate_timezone(cls, values: dict) -> dict:
+    def validate_timezone(cls, value: str | None) -> str | None:
         """Validate the timezone."""
-        timezone = values.get("timezone")
-        if timezone is not None:
-            try:
-                ZoneInfo(timezone)
-            except Exception as e:
-                log.error(
-                    "Invalid timezone for household.",
-                    household_id=values.get("household_id"),
-                    timezone=timezone,
-                    error=str(e),
-                )
-                raise ValueError(f"Invalid timezone: {timezone}") from e
-        return values
+        if value is None:
+            return value
+
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as e:
+            raise ValueError(f"Invalid timezone: {value}") from e
+
+        return value
 
     @property
     def tzinfo(self) -> ZoneInfo:
@@ -110,6 +106,12 @@ class Member(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
 
+    model_config = ConfigDict(
+        validate_assignment=True,
+        str_strip_whitespace=True,
+        validate_default=True,
+    )
+
 
 class Membership(BaseModel):
     """An individual's participation in a household.
@@ -123,19 +125,23 @@ class Membership(BaseModel):
         membership_id: The membership ID.
         household_id: The household ID.
         member_id: The member ID.
-        memebership_event: The membership event.
+        membership_event: The membership event.
         event_date: The date of the membership event.
 
     """
 
-    membership_id: Identifier = Field(frozen=True)
-    household_id: Identifier = Field(frozen=True)
-    member_id: Identifier = Field(frozen=True)
+    membership_id: Identifier
+    household_id: Identifier
+    member_id: Identifier
 
-    memebership_event: MembershipEvent = Field(frozen=True)
-    event_date: AwareDatetime = Field(frozen=True)
+    membership_event: MembershipEvent
+    event_date: AwareDatetime
+
+    model_config = ConfigDict(
+        frozen=True,
+    )
 
     @property
     def active(self) -> bool:
         """Whether the membership remains active."""
-        return self.memebership_event == MembershipEvent.JOINED
+        return self.membership_event == MembershipEvent.JOINED

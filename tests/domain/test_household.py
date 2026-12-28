@@ -237,13 +237,13 @@ class TestMembership:
             membership_id=membership_id,
             household_id=household_id,
             member_id=member_id,
-            memebership_event=event,
+            membership_event=event,
             event_date=datetime.fromisoformat("2023-01-01T00:00:00Z"),
         )
         assert membership.membership_id == membership_id
         assert membership.household_id == household_id
         assert membership.member_id == member_id
-        assert membership.memebership_event == event
+        assert membership.membership_event == event
 
     @pytest.mark.parametrize(
         ("event", "expected_active"),
@@ -268,7 +268,7 @@ class TestMembership:
             membership_id="membership-1",
             household_id="household-1",
             member_id="member-1",
-            memebership_event=event,
+            membership_event=event,
             event_date=datetime.fromisoformat("2023-01-01T00:00:00Z"),
         )
         assert membership.active == expected_active
@@ -279,7 +279,7 @@ class TestMembership:
             membership_id="membership-1",
             household_id="household-1",
             member_id="member-1",
-            memebership_event=MembershipEvent.JOINED,
+            membership_event=MembershipEvent.JOINED,
             event_date=datetime.fromisoformat("2023-01-01T00:00:00Z"),
         )
         with pytest.raises(ValidationError):
@@ -289,7 +289,7 @@ class TestMembership:
         with pytest.raises(ValidationError):
             membership.member_id = "member-2"
         with pytest.raises(ValidationError):
-            membership.memebership_event = MembershipEvent.LEFT
+            membership.membership_event = MembershipEvent.LEFT
         with pytest.raises(ValidationError):
             membership.event_date = datetime.fromisoformat(
                 "2023-02-01T00:00:00Z"
