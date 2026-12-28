@@ -19,32 +19,6 @@ class MembershipEvent(StrEnum):
     ENDED = "membership.ended"
 
 
-class Address(BaseModel):
-    """An address.
-
-    Addresses are used to identify a location.
-    Globally, addresses can be very different in format and content.
-
-    Attributes:
-        address_id: The address ID.
-        line_1: The street address.
-        line_2: Line 2 of the address.
-        line_3: Line 3 of the address.
-        postal_code: The postal code.
-        city_name: The city name.
-        county: The county, state or district.
-
-    """
-
-    address_id: Identifier = Field(frozen=True)
-    line_1: str = Field(description="The street address.", min_length=1)
-    line_2: Optional[str] = Field(None, description="Line 2 of the address.")
-    line_3: Optional[str] = Field(None, description="Line 3 of the address.")
-    postal_code: Optional[str] = Field(None, description="The postal code.")
-    city_name: Optional[str] = Field(None, description="The city name.")
-    county: Optional[str] = Field(None, description="The county.")
-
-
 class Household(BaseModel):
     """A household model.
 
@@ -70,18 +44,12 @@ class Household(BaseModel):
         household_id: The household ID.
         name: The household name.
         timezone: The household timezone.
-        addresses: The household addresses.
 
     """
 
     household_id: Identifier = Field(frozen=True)
     name: str = Field(description="The household name.", min_length=1)
-    timezone: ZoneInfo = Field(description="The household timezone.")
-
-    addresses: list[Address] = Field(
-        [],
-        description="The household addresses.",
-    )
+    timezone: ZoneInfo = Field(ZoneInfo("Europe/London"), min_length=1)
 
 
 class Member(BaseModel):
