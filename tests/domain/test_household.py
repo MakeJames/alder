@@ -11,6 +11,7 @@ from alder.domain.household import (
     Member,
     Membership,
     MembershipEvent,
+    Space,
 )
 
 
@@ -132,6 +133,57 @@ class TestHousehold:
 
         assert household.timezone == "Europe/London"
         assert household.tzinfo.key == "Europe/London"
+
+
+class TestSpace:
+    """Test the Space model."""
+
+    def test_space_creation(self) -> None:
+        """R-BICEP: Right."""
+        space = Space(
+            space_id="space-1",
+            household_id="household-1",
+            display_name="Kitchen",
+        )
+        assert space.space_id == "space-1"
+        assert space.household_id == "household-1"
+        assert space.display_name == "Kitchen"
+
+    @pytest.mark.parametrize(
+        ("space_id", "household_id", "display_name"),
+        [
+            pytest.param("", "household-1", "Kitchen", id="empty space_id"),
+            pytest.param(
+                "space-1", "household/1", "Kitchen", id="invalid household_id"
+            ),
+            pytest.param(
+                "space/1", "household-1", "Kitchen", id="invalid space_id"
+            ),
+            pytest.param("space-1", "household-1", " ", id="empty name"),
+        ],
+    )
+    def test_space_creation_invalid(
+        self, space_id: str, household_id: str, display_name: str
+    ) -> None:
+        """R-BICEP: Boundary."""
+        with pytest.raises(ValidationError):
+            Space(
+                space_id=space_id,
+                household_id=household_id,
+                display_name=display_name,
+            )
+
+    def test_space_relationships_are_frozen(self) -> None:
+        """R-BICEP: Error."""
+        space = Space(
+            space_id="space-1",
+            household_id="household-1",
+            display_name="Kitchen",
+        )
+        with pytest.raises(ValidationError):
+            space.space_id = "space-2"
+        with pytest.raises(ValidationError):
+            space.household_id = "household-2"
 
 
 class TestMember:

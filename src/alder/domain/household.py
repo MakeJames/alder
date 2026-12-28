@@ -89,6 +89,30 @@ class Household(BaseModel):
     )
 
 
+class Space(BaseModel):
+    """A named area belonging to a household.
+
+    Space relationships to activities are modeled separately so an activity
+    can involve no spaces or multiple spaces.
+
+    Attributes:
+        space_id: The stable space ID.
+        household_id: The owning household ID.
+        display_name: The space display name.
+
+    """
+
+    space_id: Identifier = Field(frozen=True)
+    household_id: Identifier = Field(frozen=True)
+    display_name: str = Field(min_length=1)
+
+    model_config = ConfigDict(
+        validate_assignment=True,
+        str_strip_whitespace=True,
+        validate_default=True,
+    )
+
+
 class Member(BaseModel):
     """A household member model.
 
