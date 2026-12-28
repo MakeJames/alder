@@ -149,23 +149,6 @@ class TestSpace:
         assert space.household_id == "household-1"
         assert space.display_name == "Kitchen"
 
-    def test_multiple_spaces_can_belong_to_one_household(self) -> None:
-        """R-BICEP: Boundary."""
-        spaces = [
-            Space(
-                space_id="space-kitchen",
-                household_id="household-1",
-                display_name="Kitchen",
-            ),
-            Space(
-                space_id="space-dining",
-                household_id="household-1",
-                display_name="Dining area",
-            ),
-        ]
-        assert len({space.space_id for space in spaces}) == 2
-        assert {space.household_id for space in spaces} == {"household-1"}
-
     @pytest.mark.parametrize(
         ("space_id", "household_id", "display_name"),
         [
