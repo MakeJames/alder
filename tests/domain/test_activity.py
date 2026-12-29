@@ -183,6 +183,32 @@ class TestActivity:
         assert activity.name == name
 
     @pytest.mark.parametrize(
+        ("name"),
+        [
+            pytest.param(
+                "",
+                id="empty name",
+            ),
+            pytest.param(
+                "   ",
+                id="whitespace name",
+            ),
+            pytest.param(
+                None,
+                id="None name",
+            ),
+        ],
+    )
+    def test_activity_invalid_name(self, name: str | None) -> None:
+        """R-BICEP: Error."""
+        with pytest.raises(ValidationError):
+            Activity(
+                activity_id="activity_1",
+                household_id="household_1",
+                name=name,  # type: ignore
+            )
+
+    @pytest.mark.parametrize(
         ("description", "guidance"),
         [
             pytest.param(

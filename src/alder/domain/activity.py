@@ -101,7 +101,7 @@ class Activity(BaseModel):
     activity_id: Identifier = Field(frozen=True)
     household_id: Identifier = Field(frozen=True)
 
-    name: str
+    name: str = Field(min_length=1)
     description: Markdown | None = None
     guidance: Markdown | None = None
     space_ids: list[Identifier] = Field(default_factory=list)
@@ -123,3 +123,12 @@ class Activity(BaseModel):
         validate_assignment=True,
         validate_default=True,
     )
+
+    @field_validator("name", mode="after")
+    @classmethod
+    def trim_whitespace(cls, value: str) -> str:
+        """Clean up leading and trailing whitespace in strings."""
+        value = value.strip()
+        if value == "":
+            raise ValueError("Name cannot be empty or whitespace.")
+        return value
