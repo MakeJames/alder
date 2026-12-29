@@ -1,6 +1,6 @@
 """The Event model."""
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,6 +17,7 @@ class EventType(StrEnum):
     ACTIVITY = "activity"
     COMPLETION = "completion"
     CALENDAR = "calendar"
+    CORRECTION = "correction"
 
 
 class EventPressure(StrEnum):
@@ -97,12 +98,18 @@ class Event(BaseModel):
     linked_event_id: Identifier | None = None
     occurrence_id: Identifier | None = None
 
-    created: datetime = Field(default_factory=datetime.utcnow)
+    created: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    duration: timedelta | None = Field(
+        default=None,
+        gt=timedelta(0),
+    )
 
     created_by: Identifier = Field(min_length=1)
     member_id: Identifier | None = Field(default=None)
 
     occurred: datetime | None = Field(default=None)
+
+    schema_version: int = Field(default=1, ge=1)
 
     @property
     def effective(self) -> datetime:

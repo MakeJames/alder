@@ -1,6 +1,6 @@
 """The calendar module."""
 
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +20,10 @@ class CalendarEntry(BaseModel):
 
     event_date: date
     event_time: time | None = None
+
+    created: datetime = Field(
+        default_factory=lambda: datetime.now(UTC), frozen=True
+    )
 
     duration: timedelta = Field(gt=timedelta(0))
 
