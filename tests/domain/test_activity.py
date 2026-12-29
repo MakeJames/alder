@@ -365,11 +365,6 @@ class TestActivity:
                 id="preferred less than outer",
             ),
             pytest.param(
-                timedelta(days=3),
-                timedelta(days=3),
-                id="preferred equal to outer",
-            ),
-            pytest.param(
                 timedelta(days=7),
                 None,
                 id="outer is None",
@@ -392,6 +387,23 @@ class TestActivity:
         assert activity.window is not None, "Activity.window should not be None"
         assert activity.window.preferred == preferred
         assert activity.window.outer == outer
+
+    def test_activity_single_value_boundary(self) -> None:
+        """R-BICEP: Right."""
+        window = MaintenanceWindow(
+            preferred=timedelta(days=3),
+            outer=timedelta(days=3),
+        )
+        activity = Activity(
+            activity_id="activity_1",
+            household_id="household_1",
+            name="Test Activity",
+            window=window,
+        )
+        assert activity.window is not None, "Activity.window should not be None"
+        assert activity.window.preferred == timedelta(days=3)
+        assert activity.window.outer is None
+        assert activity.window.is_single_value is True
 
     def test_activity_default_window(self) -> None:
         """R-BICEP: Right."""
