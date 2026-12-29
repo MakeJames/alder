@@ -4,10 +4,18 @@ from typing import Annotated
 
 from pydantic import Field
 
-Identifier = Annotated[
+type Identifier = Annotated[
     str,
     Field(
         min_length=1,
         pattern=r"^[a-zA-Z0-9_-]+$",
+    ),
+]
+
+type Markdown = Annotated[
+    str,
+    Field(
+        min_length=1,
+        description="A string containing Markdown-formatted text.",
     ),
 ]
