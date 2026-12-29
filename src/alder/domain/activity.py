@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from enum import StrEnum
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -32,21 +33,36 @@ class MaintenanceWindow(BaseModel):
 
     """
 
-    preferred: timedelta = Field(default=timedelta(days=3))
-    outer: timedelta = Field(default=timedelta(days=7))
+    preferred: timedelta = Field(
+        default=timedelta(days=3),
+        ge=timedelta(minutes=5),
+    )
+    outer: timedelta | None = Field(
+        default=timedelta(days=7),
+        ge=timedelta(minutes=5),
+    )
 
-    @model_validator(mode="before")
-    @classmethod
-    def validate_window(cls, values: dict) -> dict:
+    @model_validator(mode="after")
+    def validate_window(self) -> Self:
         """Validate that preferred is less than outer."""
-        preferred = values.get("preferred")
-        outer = values.get("outer")
-        if preferred and outer and preferred > outer:
+        if self.outer is None:
+            return self
+
+        if self.preferred > self.outer:
             raise ValueError(
-                f"Preferred maintenance window [{preferred}] must be less "
-                f"than outer [{outer}] maintenance window."
+                f"Preferred maintenance window [{self.preferred}] must be "
+                f"less than outer [{self.outer}] maintenance window."
             )
-        return values
+
+        if self.preferred == self.outer:
+            self.outer = None
+
+        return self
+
+    @property
+    def is_single_value(self) -> bool:
+        """Return True if the maintenance window is a single value."""
+        return self.outer is None
 
     model_config = ConfigDict(
         validate_assignment=True,
@@ -72,7 +88,7 @@ class Activity(BaseModel):
         guidance: Guidance for completing the activity.
         space_ids: The identifiers for the spaces associated with the activity.
         window: The maintenance window for the activity.
-        duration_estimate: The estimated duration of the activity.
+        duration: The estimated duration of the activity.
         effort: The amount of effort required to complete the activity.
 
     """
@@ -87,7 +103,7 @@ class Activity(BaseModel):
 
     window: MaintenanceWindow = Field(default_factory=MaintenanceWindow)
 
-    duration_estimate: timedelta = Field(
+    duration: timedelta = Field(
         default=timedelta(minutes=30),
         gt=timedelta(minutes=1),
     )
