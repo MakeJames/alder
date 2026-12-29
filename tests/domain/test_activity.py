@@ -206,10 +206,10 @@ class TestActivity:
             activity_id="activity_1",
             household_id="household_1",
             name="Test Activity",
-            descritpion=description,
+            description=description,
             guidance=guidance,
         )
-        assert activity.descritpion == description
+        assert activity.description == description
         assert activity.guidance == guidance
 
     def test_activity_multiple_space_ids(self) -> None:

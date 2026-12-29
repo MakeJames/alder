@@ -97,7 +97,7 @@ class Activity(BaseModel):
     household_id: Identifier = Field(frozen=True)
 
     name: str
-    descritpion: Markdown | None = None
+    description: Markdown | None = None
     guidance: Markdown | None = None
     space_ids: list[Identifier] = Field(default_factory=list)
 
@@ -111,6 +111,5 @@ class Activity(BaseModel):
 
     model_config = ConfigDict(
         validate_assignment=True,
-        str_strip_whitespace=True,
         validate_default=True,
     )
