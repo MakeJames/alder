@@ -2,9 +2,14 @@
 
 from datetime import timedelta
 from enum import StrEnum
-from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+)
 
 from alder.domain.shared import Identifier, Markdown
 
@@ -42,22 +47,21 @@ class MaintenanceWindow(BaseModel):
         ge=timedelta(minutes=5),
     )
 
-    @model_validator(mode="after")
-    def validate_window(self) -> Self:
-        """Validate that preferred is less than outer."""
-        if self.outer is None:
-            return self
+    @field_validator("outer", mode="after")
+    @classmethod
+    def validate_outer(
+        cls, value: timedelta | None, info: ValidationInfo
+    ) -> timedelta | None:
+        """Validate and normalise the outer interval."""
+        preferred = info.data.get("preferred")
 
-        if self.preferred > self.outer:
-            raise ValueError(
-                f"Preferred maintenance window [{self.preferred}] must be "
-                f"less than outer [{self.outer}] maintenance window."
-            )
+        if value is None or preferred is None:
+            return value
 
-        if self.preferred == self.outer:
-            self.outer = None
+        if value < preferred:
+            raise ValueError("Outer interval cannot be less than preferred.")
 
-        return self
+        return None if value == preferred else value
 
     @property
     def is_single_value(self) -> bool:
@@ -67,6 +71,7 @@ class MaintenanceWindow(BaseModel):
     model_config = ConfigDict(
         validate_assignment=True,
         validate_default=True,
+        frozen=True,
     )
 
 
@@ -101,7 +106,12 @@ class Activity(BaseModel):
     guidance: Markdown | None = None
     space_ids: list[Identifier] = Field(default_factory=list)
 
-    window: MaintenanceWindow = Field(default_factory=MaintenanceWindow)
+    window: MaintenanceWindow | None = Field(
+        default_factory=lambda: MaintenanceWindow(
+            preferred=timedelta(days=3),
+            outer=timedelta(days=7),
+        ),
+    )
 
     duration: timedelta = Field(
         default=timedelta(minutes=30),

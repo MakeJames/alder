@@ -122,6 +122,17 @@ class TestMaintenanceWindow:
         assert window.outer is None
         assert window.is_single_value is True
 
+    def test_maintenance_window_immutable(self) -> None:
+        """R-BICEP: Error."""
+        window = MaintenanceWindow(
+            preferred=timedelta(days=1),
+            outer=timedelta(days=3),
+        )
+        with pytest.raises(ValidationError):
+            window.preferred = timedelta(days=2)
+        with pytest.raises(ValidationError):
+            window.outer = timedelta(days=4)
+
 
 class TestActivity:
     """Test the Activity model."""
