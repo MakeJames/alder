@@ -5,7 +5,11 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from alder.domain.shared import Identifier, Markdown
+from alder.domain.shared import (
+    Identifier,
+    OptionalIdentifier,
+    OptionalMarkdown,
+)
 
 
 class EventType(StrEnum):
@@ -89,14 +93,14 @@ class Event(BaseModel):
     event_pressure: EventPressure
 
     name: str = Field(min_length=1)
-    description: Markdown | None = None
+    description: OptionalMarkdown | None = None
 
     household_id: Identifier = Field(min_length=1)
-    space_id: Identifier | None = None
+    space_id: OptionalIdentifier = None
 
-    subject_id: Identifier | None = None
-    linked_event_id: Identifier | None = None
-    occurrence_id: Identifier | None = None
+    subject_id: OptionalIdentifier = None
+    linked_event_id: OptionalIdentifier = None
+    occurrence_id: OptionalIdentifier = None
 
     created: datetime = Field(default_factory=lambda: datetime.now(UTC))
     duration: timedelta | None = Field(
@@ -105,7 +109,7 @@ class Event(BaseModel):
     )
 
     created_by: Identifier = Field(min_length=1)
-    member_id: Identifier | None = Field(default=None)
+    member_id: OptionalIdentifier = None
 
     occurred: datetime | None = Field(default=None)
 
