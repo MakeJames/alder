@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
+import structlog
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -17,6 +18,8 @@ from alder.domain.shared import (
     OptionalIdentifier,
     OptionalMarkdown,
 )
+
+log = structlog.get_logger(__name__)
 
 
 class EventType(StrEnum):
@@ -126,6 +129,10 @@ class Event(BaseModel):
     def validate_linked_event_id(self) -> "Event":
         """Validate that linked_event_id is not the same as event_id."""
         if self.linked_event_id == self.event_id:
+            log.warning(
+                "linked_event_id cannot be the same as event_id",
+                event_id=self.event_id,
+            )
             raise ValueError("linked_event_id cannot be the same as event_id")
         return self
 
@@ -136,6 +143,10 @@ class Event(BaseModel):
             self.event_type == EventType.CORRECTION
             and self.linked_event_id is None
         ):
+            log.warning(
+                "Correction events must have a linked_event_id",
+                event_id=self.event_id,
+            )
             raise ValueError("correction events must have a linked_event_id")
         return self
 

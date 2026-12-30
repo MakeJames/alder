@@ -4,12 +4,9 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Optional
 
-import structlog
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from alder.domain.shared import Identifier, Name
-
-log = structlog.get_logger(__name__)
 
 
 class MembershipEvent(StrEnum):

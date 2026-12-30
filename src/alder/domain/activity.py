@@ -3,6 +3,7 @@
 from datetime import timedelta
 from enum import StrEnum
 
+import structlog
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -12,6 +13,8 @@ from pydantic import (
 )
 
 from alder.domain.shared import Identifier, Name, OptionalMarkdown
+
+log = structlog.get_logger(__name__)
 
 
 class Effort(StrEnum):
@@ -59,6 +62,11 @@ class MaintenanceWindow(BaseModel):
             return value
 
         if value < preferred:
+            log.debug(
+                "Outer interval cannot be less than preferred.",
+                outer=value,
+                preferred=preferred,
+            )
             raise ValueError("Outer interval cannot be less than preferred.")
 
         return None if value == preferred else value
