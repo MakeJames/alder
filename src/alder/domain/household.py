@@ -11,7 +11,7 @@ from pydantic import (
     field_validator,
 )
 
-from alder.domain.shared import Identifier
+from alder.domain.shared import Identifier, Name
 
 log = structlog.get_logger(__name__)
 
@@ -45,7 +45,7 @@ class Household(BaseModel):
     """
 
     household_id: Identifier = Field(frozen=True)
-    name: str = Field(description="The household name.", min_length=1)
+    name: Name
     timezone: Optional[str] = None
 
     @field_validator("timezone")
@@ -75,7 +75,6 @@ class Household(BaseModel):
 
     model_config = ConfigDict(
         validate_assignment=True,
-        str_strip_whitespace=True,
         validate_default=True,
     )
 
@@ -95,10 +94,9 @@ class Space(BaseModel):
 
     space_id: Identifier = Field(frozen=True)
     household_id: Identifier = Field(frozen=True)
-    display_name: str = Field(min_length=1)
+    display_name: Name
 
     model_config = ConfigDict(
         validate_assignment=True,
-        str_strip_whitespace=True,
         validate_default=True,
     )
