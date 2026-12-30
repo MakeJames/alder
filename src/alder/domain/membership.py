@@ -1,12 +1,13 @@
 """Membership module for managing user and household membership."""
 
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Optional
 
 import structlog
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from alder.domain.shared import Identifier
+from alder.domain.shared import Identifier, Name
 
 log = structlog.get_logger(__name__)
 
@@ -29,8 +30,8 @@ class Member(BaseModel):
 
     """
 
-    member_id: Identifier = Field(frozen=True, min_length=1)
-    name: str = Field(min_length=1)
+    member_id: Identifier = Field(frozen=True)
+    name: Name
 
     email: Optional[str] = None
     phone: Optional[str] = None
@@ -64,7 +65,9 @@ class Membership(BaseModel):
     member_id: Identifier
 
     membership_event: MembershipEvent
-    event_date: AwareDatetime
+    event_date: AwareDatetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+    )
 
     model_config = ConfigDict(
         frozen=True,
