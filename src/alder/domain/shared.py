@@ -10,8 +10,14 @@ type Identifier = Annotated[
     str,
     Field(
         min_length=1,
+        max_length=128,
         pattern=r"^[a-zA-Z0-9_-]+$",
     ),
+]
+
+type OptionalIdentifier = Annotated[
+    Identifier | None,
+    BeforeValidator(empty_string_to_none),
 ]
 
 type Markdown = Annotated[

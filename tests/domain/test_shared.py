@@ -3,7 +3,50 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from alder.domain.shared import Markdown, OptionalMarkdown
+from alder.domain.shared import (
+    Identifier,
+    Markdown,
+    OptionalIdentifier,
+    OptionalMarkdown,
+)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("a" * 128, id="max_length"),
+        pytest.param("a" * 1, id="min_length"),
+        pytest.param("123e4567-e89b-12d3-a456-426614174000", id="uuid"),
+        pytest.param(
+            "prefix-123e4567-e89b-12d3-a456-426614174000",
+            id="prefixed_uuid",
+        ),
+    ],
+)
+def test_identifier_invalid(value: str) -> None:
+    """R-BICEP: Right."""
+    adapter = TypeAdapter(Identifier)
+
+    assert adapter.validate_python(value) == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("", id="empty_string"),
+        pytest.param("   ", id="whitespace_string"),
+        pytest.param("invalid_characters!@#$%^&*()", id="invalid_characters"),
+        pytest.param("a" * 129, id="too_long"),
+        pytest.param("a" + " " * 50, id="right_padded"),
+        pytest.param(" " * 20 + "a", id="left_padded"),
+    ],
+)
+def test_identifier_invalid_cases(value: str) -> None:
+    """R-BICEP: Right."""
+    adapter = TypeAdapter(Identifier)
+
+    with pytest.raises(ValidationError):
+        adapter.validate_python(value)
 
 
 @pytest.mark.parametrize("length", [1, 100, 10_000])
@@ -48,3 +91,49 @@ def test_optional_markdown_empty_string_to_none(value: str | None) -> None:
     adapter = TypeAdapter(OptionalMarkdown)
 
     assert adapter.validate_python(value) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("a" * 128, id="max_length"),
+        pytest.param("a" * 1, id="min_length"),
+        pytest.param("123e4567-e89b-12d3-a456-426614174000", id="uuid"),
+        pytest.param("prefix-123e4567-e89", id="prefixed_uuid"),
+    ],
+)
+def test_optional_identifier_invalid(value: str) -> None:
+    """R-BICEP: Right."""
+    adapter = TypeAdapter(OptionalIdentifier)
+
+    assert adapter.validate_python(value) == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("", id="empty_string"),
+        pytest.param("   ", id="whitespace_string"),
+    ],
+)
+def test_optional_identifier_empty_string_to_none(value: str) -> None:
+    """R-BICEP: Boundary."""
+    adapter = TypeAdapter(OptionalIdentifier)
+
+    assert adapter.validate_python(value) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("a" * 129, id="too_long"),
+        pytest.param("a" + " " * 50, id="right_padded"),
+        pytest.param(" " * 20 + "a", id="left_padded"),
+    ],
+)
+def test_optional_identifier_invalid_cases(value: str) -> None:
+    """R-BICEP: Right."""
+    adapter = TypeAdapter(OptionalIdentifier)
+
+    with pytest.raises(ValidationError):
+        adapter.validate_python(value)
