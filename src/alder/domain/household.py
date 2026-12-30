@@ -8,10 +8,11 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
 )
 
-from alder.domain.shared import Identifier
+from alder.domain.shared import Identifier, Name
 
 log = structlog.get_logger(__name__)
 
@@ -45,19 +46,30 @@ class Household(BaseModel):
     """
 
     household_id: Identifier = Field(frozen=True)
-    name: str = Field(description="The household name.", min_length=1)
+    name: Name
     timezone: Optional[str] = None
 
     @field_validator("timezone")
     @classmethod
-    def validate_timezone(cls, value: str | None) -> str | None:
+    def validate_timezone(
+        cls,
+        value: str | None,
+        info: ValidationInfo,
+    ) -> str | None:
         """Validate the timezone."""
+        household_id = info.data.get("household_id", "unknown")
         if value is None:
             return value
 
         try:
             ZoneInfo(value)
         except (ZoneInfoNotFoundError, ValueError) as e:
+            log.warning(
+                "Invalid timezone provided for household",
+                household_id=household_id,
+                timezone=value,
+                error=str(e),
+            )
             raise ValueError(f"Invalid timezone: {value}") from e
 
         return value
@@ -75,7 +87,6 @@ class Household(BaseModel):
 
     model_config = ConfigDict(
         validate_assignment=True,
-        str_strip_whitespace=True,
         validate_default=True,
     )
 
@@ -95,10 +106,9 @@ class Space(BaseModel):
 
     space_id: Identifier = Field(frozen=True)
     household_id: Identifier = Field(frozen=True)
-    display_name: str = Field(min_length=1)
+    display_name: Name
 
     model_config = ConfigDict(
         validate_assignment=True,
-        str_strip_whitespace=True,
         validate_default=True,
     )
