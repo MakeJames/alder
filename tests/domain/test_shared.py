@@ -40,6 +40,7 @@ def test_identifier_valid(value: str) -> None:
         pytest.param("a" * 129, id="too_long"),
         pytest.param("a" + " " * 50, id="right_padded"),
         pytest.param(" " * 20 + "a", id="left_padded"),
+        pytest.param(b"  binary_data  ", id="binary_data"),
     ],
 )
 def test_identifier_invalid_cases(value: str) -> None:
@@ -158,3 +159,20 @@ def test_name_valid(value: str) -> None:
     """R-BICEP: Right."""
     adapter = TypeAdapter(Name)
     assert adapter.validate_python(value) == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("", id="empty_string"),
+        pytest.param("   ", id="whitespace_string"),
+        pytest.param("a" * 256, id="too_long"),
+        pytest.param(b"binary_data", id="binary_data"),
+    ],
+)
+def test_name_invalid(value: str) -> None:
+    """R-BICEP: Right."""
+    adapter = TypeAdapter(Name)
+
+    with pytest.raises(ValidationError):
+        adapter.validate_python(value)

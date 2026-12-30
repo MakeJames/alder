@@ -9,6 +9,7 @@ from alder.utils import empty_string_to_none, normalise_string
 type Identifier = Annotated[
     str,
     Field(
+        strict=True,
         min_length=1,
         max_length=128,
         pattern=r"^[a-zA-Z0-9_-]+$",
@@ -37,6 +38,7 @@ type OptionalMarkdown = Annotated[
 type Name = Annotated[
     str,
     Field(
+        strict=True,
         min_length=1,
         max_length=255,
         description="A string containing a name.",

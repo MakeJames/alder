@@ -178,7 +178,7 @@ class TestNormaliseString:
             ),
             pytest.param(
                 "nan",
-                None,
+                "nan",
                 id="string with 'nan' literal",
             ),
             pytest.param(

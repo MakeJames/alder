@@ -11,7 +11,6 @@ NULL_LITTERALS = frozenset(
         "nil",
         "n/a",
         "na",
-        "nan",
         "",
         "undefined",
     }
