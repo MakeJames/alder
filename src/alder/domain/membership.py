@@ -1,6 +1,5 @@
 """Membership module for managing user and household membership."""
 
-from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Optional
 
@@ -61,9 +60,7 @@ class Membership(BaseModel):
     member_id: Identifier
 
     membership_event: MembershipEvent
-    event_date: AwareDatetime = Field(
-        default_factory=lambda: datetime.now(UTC),
-    )
+    event_date: AwareDatetime
 
     model_config = ConfigDict(
         frozen=True,
