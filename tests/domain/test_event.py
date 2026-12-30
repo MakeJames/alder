@@ -389,6 +389,25 @@ class TestEvent:
         e = Event(**event)
         assert e.occurred == occurred
 
+    @pytest.mark.parametrize(
+        "value",
+        [
+            pytest.param(
+                "2024-01-01T12:00:00",
+                id="naive datetime string",
+            ),
+        ],
+    )
+    def test_datetime_fields_are_tz_aware(
+        self,
+        event: dict,
+        value: str,
+    ) -> None:
+        """R-BICEP: Boundary."""
+        event["created"] = value
+        with pytest.raises(ValidationError):
+            Event(**event)
+
     def test_event_immutability(self, event: dict) -> None:
         """R-BICEP: Right."""
         e = Event(**event)

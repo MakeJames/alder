@@ -3,7 +3,13 @@
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from alder.domain.shared import (
     Identifier,
@@ -102,7 +108,7 @@ class Event(BaseModel):
     linked_event_id: OptionalIdentifier = None
     occurrence_id: OptionalIdentifier = None
 
-    created: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    created: AwareDatetime = Field(default_factory=lambda: datetime.now(UTC))
     duration: timedelta | None = Field(
         default=None,
         gt=timedelta(0),
@@ -111,7 +117,7 @@ class Event(BaseModel):
     created_by: Identifier = Field(min_length=1)
     member_id: OptionalIdentifier = None
 
-    occurred: datetime | None = Field(default=None)
+    occurred: AwareDatetime | None = Field(default=None)
 
     schema_version: int = Field(default=1, ge=1)
 
