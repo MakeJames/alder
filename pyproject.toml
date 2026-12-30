@@ -30,6 +30,7 @@ lint = [
     "ruff>=0.17.8",
 ]
 test = [
+    "freezegun>=1.5.5",
     "httpx2>=2.18.2",
     "pytest>=9.2.0",
     "pytest-codspeed>=5.1.0",
