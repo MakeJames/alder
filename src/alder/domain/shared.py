@@ -33,3 +33,12 @@ type OptionalMarkdown = Annotated[
     Markdown | None,
     BeforeValidator(empty_string_to_none),
 ]
+
+type Name = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=255,
+        description="A string containing a name.",
+    ),
+]

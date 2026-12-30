@@ -6,6 +6,7 @@ from pydantic import TypeAdapter, ValidationError
 from alder.domain.shared import (
     Identifier,
     Markdown,
+    Name,
     OptionalIdentifier,
     OptionalMarkdown,
 )
@@ -23,7 +24,7 @@ from alder.domain.shared import (
         ),
     ],
 )
-def test_identifier_invalid(value: str) -> None:
+def test_identifier_valid(value: str) -> None:
     """R-BICEP: Right."""
     adapter = TypeAdapter(Identifier)
 
@@ -102,7 +103,7 @@ def test_optional_markdown_empty_string_to_none(value: str | None) -> None:
         pytest.param("prefix-123e4567-e89", id="prefixed_uuid"),
     ],
 )
-def test_optional_identifier_invalid(value: str) -> None:
+def test_optional_identifier_valid(value: str) -> None:
     """R-BICEP: Right."""
     adapter = TypeAdapter(OptionalIdentifier)
 
@@ -137,3 +138,23 @@ def test_optional_identifier_invalid_cases(value: str) -> None:
 
     with pytest.raises(ValidationError):
         adapter.validate_python(value)
+
+
+# lets test the Name type as well
+# validating strings with length between 1 and 255 characters
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("a" * 255, id="max_length"),
+        pytest.param("a" * 1, id="min_length"),
+        pytest.param("John Doe", id="normal_name"),
+        pytest.param("A box of Bananas!", id="special_characters"),
+        pytest.param("O'Connor", id="apostrophe"),
+        pytest.param("Anne-Marie", id="hyphen"),
+        pytest.param("José", id="accented_character"),
+    ],
+)
+def test_name_valid(value: str) -> None:
+    """R-BICEP: Right."""
+    adapter = TypeAdapter(Name)
+    assert adapter.validate_python(value) == value

@@ -13,6 +13,7 @@ from pydantic import (
 
 from alder.domain.shared import (
     Identifier,
+    Name,
     OptionalIdentifier,
     OptionalMarkdown,
 )
@@ -98,7 +99,7 @@ class Event(BaseModel):
     event_type: EventType
     event_pressure: EventPressure
 
-    name: str = Field(min_length=1)
+    name: Name
     description: OptionalMarkdown | None = None
 
     household_id: Identifier = Field(min_length=1)
