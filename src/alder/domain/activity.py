@@ -11,7 +11,7 @@ from pydantic import (
     field_validator,
 )
 
-from alder.domain.shared import Identifier, Markdown
+from alder.domain.shared import Identifier, Name, OptionalMarkdown
 
 
 class Effort(StrEnum):
@@ -101,9 +101,9 @@ class Activity(BaseModel):
     activity_id: Identifier = Field(frozen=True)
     household_id: Identifier = Field(frozen=True)
 
-    name: str = Field(min_length=1)
-    description: Markdown | None = None
-    guidance: Markdown | None = None
+    name: Name
+    description: OptionalMarkdown = None
+    guidance: OptionalMarkdown = None
     space_ids: list[Identifier] = Field(default_factory=list)
 
     window: MaintenanceWindow | None = Field(
@@ -123,12 +123,3 @@ class Activity(BaseModel):
         validate_assignment=True,
         validate_default=True,
     )
-
-    @field_validator("name", mode="after")
-    @classmethod
-    def trim_whitespace(cls, value: str) -> str:
-        """Clean up leading and trailing whitespace in strings."""
-        value = value.strip()
-        if value == "":
-            raise ValueError("Name cannot be empty or whitespace.")
-        return value
