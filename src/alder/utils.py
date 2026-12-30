@@ -28,11 +28,17 @@ def is_blank(value: str) -> bool:
 
 def empty_string_to_none(value: object) -> object:
     """Normalise empty strings to None."""
+    if value is None:
+        return None
+
     if not isinstance(value, str):
-        log.debug("Expected String value is not a string", value=value)
+        log.debug(
+            "Expected String value is not a string",
+            received_type=type(value).__name__,
+        )
         return value
+
     if is_blank(value):
-        log.debug("Expected String value is blank, returning None", value=value)
         return None
     return value
 
@@ -40,26 +46,18 @@ def empty_string_to_none(value: object) -> object:
 def normalise_string(value: object) -> object:
     """Normalise strings by stripping whitespace."""
     if not isinstance(value, str):
-        log.debug("Expected String value is not a string", value=value)
+        log.debug(
+            "Expected String value is not a string",
+            received_type=type(value).__name__,
+        )
         return value
 
     stripped_value = value.strip()
 
     if is_blank(stripped_value):
-        log.debug(
-            (
-                "Expected String value is blank after stripping whitespace, "
-                "returning None"
-            ),
-            value=stripped_value,
-        )
         return None
 
     if stripped_value.casefold() in NULL_LITTERALS:
-        log.debug(
-            "Expected String value is a null literal, returning None",
-            value=stripped_value,
-        )
         return None
 
     return stripped_value
