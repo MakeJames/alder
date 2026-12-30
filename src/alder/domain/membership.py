@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Optional
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field
 
 from alder.domain.shared import Identifier, Name
 
@@ -30,12 +30,11 @@ class Member(BaseModel):
     member_id: Identifier = Field(frozen=True)
     name: Name
 
-    email: Optional[str] = None
+    email: Optional[EmailStr] = None
     phone: Optional[str] = None
 
     model_config = ConfigDict(
         validate_assignment=True,
-        str_strip_whitespace=True,
         validate_default=True,
     )
 
