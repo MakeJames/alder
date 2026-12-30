@@ -103,7 +103,7 @@ class Event(BaseModel):
     event_pressure: EventPressure
 
     name: Name
-    description: OptionalMarkdown | None = None
+    description: OptionalMarkdown = None
 
     household_id: Identifier = Field(min_length=1)
     space_id: OptionalIdentifier = None
