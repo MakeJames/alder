@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BeforeValidator, Field
 
-from alder.utils import empty_string_to_none
+from alder.utils import empty_string_to_none, normalise_string
 
 type Identifier = Annotated[
     str,
@@ -41,4 +41,5 @@ type Name = Annotated[
         max_length=255,
         description="A string containing a name.",
     ),
+    BeforeValidator(normalise_string),
 ]
