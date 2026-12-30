@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from alder.domain.shared import (
     Identifier,
@@ -114,6 +114,23 @@ class Event(BaseModel):
     occurred: datetime | None = Field(default=None)
 
     schema_version: int = Field(default=1, ge=1)
+
+    @model_validator(mode="after")
+    def validate_linked_event_id(self) -> "Event":
+        """Validate that linked_event_id is not the same as event_id."""
+        if self.linked_event_id == self.event_id:
+            raise ValueError("linked_event_id cannot be the same as event_id")
+        return self
+
+    @model_validator(mode="after")
+    def validate_correction_event(self) -> "Event":
+        """Validate that correction events have a linked_event_id."""
+        if (
+            self.event_type == EventType.CORRECTION
+            and self.linked_event_id is None
+        ):
+            raise ValueError("correction events must have a linked_event_id")
+        return self
 
     @property
     def effective(self) -> datetime:

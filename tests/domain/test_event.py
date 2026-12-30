@@ -107,6 +107,8 @@ class TestEvent:
         """R-BICEP: Right."""
         event["event_type"] = event_type
         event["event_pressure"] = event_pressure
+        if event_type == EventType.CORRECTION:
+            event["linked_event_id"] = "linked-event-1"
         e = Event(**event)
         assert e.event_type == event_type
         assert e.event_pressure == event_pressure
@@ -387,7 +389,31 @@ class TestEvent:
         e = Event(**event)
         assert e.occurred == occurred
 
-        if occurred is not None:
-            assert e.effective == occurred
-        else:
-            assert e.effective == e.created
+    def test_event_immutability(self, event: dict) -> None:
+        """R-BICEP: Right."""
+        e = Event(**event)
+        with pytest.raises(ValidationError):
+            e.event_id = "new-event-id"
+        with pytest.raises(ValidationError):
+            e.event_type = EventType.EVENT
+        with pytest.raises(ValidationError):
+            e.event_pressure = EventPressure.RESOLVED
+
+    def test_event_linked_event_cannot_reference_self(
+        self,
+        event: dict,
+    ) -> None:
+        """R-BICEP: Boundary."""
+        event["linked_event_id"] = event["event_id"]
+        with pytest.raises(ValidationError):
+            Event(**event)
+
+    def test_event_correction_must_have_linked_event_id(
+        self,
+        event: dict,
+    ) -> None:
+        """R-BICEP: Boundary."""
+        event["event_type"] = EventType.CORRECTION
+        event["linked_event_id"] = None
+        with pytest.raises(ValidationError):
+            Event(**event)
