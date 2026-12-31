@@ -195,6 +195,21 @@ def check_references(
                     same_household=True,
                 )
     if name == "events":
+        member_id = row.get("member_id")
+        if (
+            isinstance(member_id, str)
+            and member_id in indexes["members"]
+            and isinstance(household_id, str)
+            and not any(
+                membership.get("member_id") == member_id
+                and membership.get("household_id") == household_id
+                for membership in indexes["memberships"].values()
+            )
+        ):
+            issues.append(
+                f"member_id: {member_id!r} has no membership "
+                f"in household {household_id!r}"
+            )
         find("spaces", row.get("space_id"), "space_id", same_household=True)
         find(
             "events",
