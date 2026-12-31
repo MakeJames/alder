@@ -1,3 +1,19 @@
 """A representative fixture set for the Alder domain model."""
 
+from .activities import ACTIVITIES
+from .calendar_events import CALENDAR_ENTRIES
+from .households import HOUSEHOLDS
+from .members import MEMBERS
+from .memberships import MEMBERSHIPS
+from .spaces import SPACES
+
 DATE_BASE_LINE = "2027-01-01T10:30:00Z"
+
+FIXTURES = [
+    *HOUSEHOLDS,
+    *MEMBERS,
+    *MEMBERSHIPS,
+    *SPACES,
+    *ACTIVITIES,
+    *CALENDAR_ENTRIES,
+]
