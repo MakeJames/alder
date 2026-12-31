@@ -6,6 +6,7 @@ from dataclasses import replace
 from threading import Lock
 from uuid import uuid4
 
+from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
 from alder.persistence.errors import (
     DocumentConflictError,
@@ -13,7 +14,7 @@ from alder.persistence.errors import (
 )
 
 
-class InMemoryDocumentClient:
+class InMemoryDocumentClient(DocumentClient):
     """Store documents in a dictionary keyed by identifier.
 
     Each instance owns its store.
