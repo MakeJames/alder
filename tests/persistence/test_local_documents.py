@@ -1,0 +1,57 @@
+"""Test local domain fixture hydration."""
+
+from alder.domain.activity import Activity
+from alder.persistence.memory import InMemoryDocumentClient
+from alder.persistence.stores import (
+    ActivityStore,
+    HouseholdStore,
+    MemberStore,
+    SpaceStore,
+)
+from local_data import ACTIVITIES, HOUSEHOLDS, MEMBERS, SPACES
+from local_data.documents import domain_documents
+
+
+def test_domain_fixture_documents() -> None:
+    """R-BICEP: Cross-check."""
+    documents = domain_documents()
+    expected = len(HOUSEHOLDS) + len(MEMBERS) + len(SPACES) + len(ACTIVITIES)
+    assert len(documents) == expected
+    assert len({document.document_id for document in documents}) == expected
+    assert all(document.revision is None for document in documents)
+
+
+def test_hydrate_domain_fixtures() -> None:
+    """R-BICEP: Cross-check."""
+    client = InMemoryDocumentClient(domain_documents())
+    expected_activities = [
+        Activity.model_validate(row, extra="forbid") for row in ACTIVITIES
+    ]
+    for household in HOUSEHOLDS:
+        identifier = household["household_id"]
+        store = HouseholdStore(client)
+        assert store.get(identifier).model.name == household["name"]
+
+        spaces = SpaceStore(client, identifier)
+        assert {entry.model.space_id for entry in spaces.list()} == {
+            row["space_id"]
+            for row in SPACES
+            if row["household_id"] == identifier
+        }
+        activities = ActivityStore(client, identifier)
+        assert {entry.model.activity_id for entry in activities.list()} == {
+            model.activity_id
+            for model in expected_activities
+            if model.household_id == identifier
+        }
+        for activity in activities.list():
+            assert [
+                entry.model.space_id
+                for entry in spaces.fetch(activity.model.space_ids)
+            ] == activity.model.space_ids
+
+    members = MemberStore(client)
+    assert [
+        entry.model.member_id
+        for entry in members.fetch([row["member_id"] for row in MEMBERS])
+    ] == [row["member_id"] for row in MEMBERS]
