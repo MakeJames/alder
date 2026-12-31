@@ -1,0 +1,141 @@
+"""Map independently addressable domain objects to documents."""
+
+from dataclasses import dataclass
+
+from pydantic import BaseModel, ValidationError
+
+from alder.domain.activity import Activity
+from alder.domain.household import Household, Space
+from alder.domain.membership import Member
+from alder.persistence.document import DOCUMENT_ADAPTER, Document
+
+SCHEMA_VERSION = 1
+
+
+class DocumentMappingError(ValueError):
+    """A document cannot be interpreted by its domain mapper.
+
+    Attributes:
+        document_id: The identifier of the affected document.
+
+    """
+
+    def __init__(self, document_id: str, reason: str) -> None:
+        """Initialise a mapping failure.
+
+        Args:
+            document_id: The affected document identifier.
+            reason: The reason mapping failed.
+
+        """
+        self.document_id = document_id
+        super().__init__(f"Cannot map document {document_id}: {reason}")
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentMapper[ModelT: BaseModel]:
+    """Map a domain model to its versioned document representation.
+
+    Attributes:
+        model_type: The Pydantic model used to validate domain fields.
+        document_type: The document type and identifier namespace.
+        id_field: The identifier field in the domain model.
+
+    """
+
+    model_type: type[ModelT]
+    document_type: str
+    id_field: str
+
+    def _check_identifier(self, document_id: str) -> None:
+        prefix = f"{self.document_type}-"
+        if not document_id.startswith(prefix) or len(document_id) == len(
+            prefix
+        ):
+            raise DocumentMappingError(
+                document_id, f"expected an identifier in {self.document_type}"
+            )
+
+    def to_document(
+        self, model: ModelT, revision: str | None = None
+    ) -> Document:
+        """Serialise a model to a document.
+
+        Args:
+            model: The domain object to serialise.
+            revision: The current revision when replacing a document.
+
+        Returns:
+            A document containing the model's JSON fields and schema metadata.
+
+        Raises:
+            DocumentMappingError: If the model cannot be mapped.
+
+        """
+        fields = model.model_dump(mode="json")
+        document_id = fields.pop(self.id_field)
+        self._check_identifier(document_id)
+        try:
+            document = DOCUMENT_ADAPTER.validate_python(
+                {
+                    "document_id": document_id,
+                    "data": {
+                        "type": self.document_type,
+                        "schema_version": SCHEMA_VERSION,
+                        **fields,
+                    },
+                    "revision": revision,
+                },
+                extra="forbid",
+            )
+        except ValidationError as error:
+            raise DocumentMappingError(
+                document_id, "invalid document envelope"
+            ) from error
+        # Revalidate mutable model fields when crossing the store boundary.
+        self.from_document(document)
+        return document
+
+    def from_document(self, document: Document) -> ModelT:
+        """Reconstruct a domain model from a document.
+
+        Args:
+            document: The document to interpret.
+
+        Returns:
+            A validated domain object with its identifier restored.
+
+        Raises:
+            DocumentMappingError: If the identifier, type, schema version
+                or domain fields are invalid.
+
+        """
+        self._check_identifier(document.document_id)
+        fields = document.data.copy()
+        if fields.pop("type", None) != self.document_type:
+            raise DocumentMappingError(
+                document.document_id, f"expected type {self.document_type}"
+            )
+        version = fields.pop("schema_version", None)
+        if type(version) is not int or version != SCHEMA_VERSION:
+            raise DocumentMappingError(
+                document.document_id, "unsupported schema version"
+            )
+        if self.id_field in fields:
+            raise DocumentMappingError(
+                document.document_id, "identifier must be in the envelope"
+            )
+
+        fields[self.id_field] = document.document_id
+        try:
+            return self.model_type.model_validate(fields, extra="forbid")
+        except ValidationError as error:
+            raise DocumentMappingError(
+                document.document_id, "invalid domain fields"
+            ) from error
+
+
+HOUSEHOLD_MAPPER = DocumentMapper(Household, "household", "household_id")
+MEMBER_MAPPER = DocumentMapper(Member, "member", "member_id")
+SPACE_MAPPER = DocumentMapper(Space, "space", "space_id")
+ACTIVITY_MAPPER = DocumentMapper(Activity, "activity", "activity_id")
