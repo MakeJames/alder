@@ -2,8 +2,16 @@
 
 from dataclasses import dataclass
 
+from pydantic import FiniteFloat, TypeAdapter
+
 type JsonValue = (
-    str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
+    str
+    | int
+    | FiniteFloat
+    | bool
+    | None
+    | list[JsonValue]
+    | dict[str, JsonValue]
 )
 type JsonObject = dict[str, JsonValue]
 
@@ -30,3 +38,6 @@ class Document:
             raise ValueError("Document identifier cannot be empty")
         if self.revision == "":
             raise ValueError("Document revision cannot be empty")
+
+
+DOCUMENT_ADAPTER: TypeAdapter[Document] = TypeAdapter(Document)
