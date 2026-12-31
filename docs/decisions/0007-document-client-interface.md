@@ -17,6 +17,11 @@ injected into application stores.
 Each document comprises a stable identifier,
 a JSON payload and an optional opaque revision.
 
+The document envelope is a Python dataclass.
+Adapters validate mapped envelopes using
+`alder.persistence.document.DOCUMENT_ADAPTER`
+with `extra="forbid"`.
+
 | Operation | Result |
 | --- | --- |
 | `check(id)` | Whether the document exists |
