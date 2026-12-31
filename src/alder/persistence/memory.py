@@ -1,6 +1,6 @@
 """In-memory document persistence."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import replace
 from threading import Lock
@@ -16,15 +16,26 @@ from alder.persistence.errors import (
 class InMemoryDocumentClient:
     """Store documents in a dictionary keyed by identifier.
 
-    Each instance starts with an empty store.
+    Each instance owns its store.
     Documents live for the lifetime of the instance.
     A lock serialises access to the store.
     """
 
-    def __init__(self) -> None:
-        """Initialise an empty document store."""
+    def __init__(self, documents: Iterable[Document] = ()) -> None:
+        """Initialise a document store with optional seed documents.
+
+        Args:
+            documents: New documents with unique identifiers and no revision.
+
+        Raises:
+            DocumentConflictError: If a seed identifier is repeated
+                or a seed document supplies a revision.
+
+        """
         self._documents: dict[str, Document] = {}
         self._lock = Lock()
+        for document in documents:
+            self.put(document)
 
     def check(self, document_id: str) -> bool:
         """Check whether a document exists.
