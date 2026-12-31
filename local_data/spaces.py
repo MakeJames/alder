@@ -193,7 +193,7 @@ SPACES = [
         "household_id": "household-2af2-90d3-5efd-9c3e-1f2b4c5d6e7f",
         "display_name": "Family Graveyard",
     },
-    # The Potts
+    # The Potts (Chitty Chitty Bang Bang)
     {
         "id": "space-a2f33102-2b72-5a0b-b447-04e29a27884f",
         "household_id": "household-3b4c5d6e-7f8g-9h0i-1j2k-3l4m5n6o7p8q",
@@ -274,7 +274,7 @@ SPACES = [
         "household_id": "household-3b4c5d6e-7f8g-9h0i-1j2k-3l4m5n6o7p8q",
         "display_name": "Outbuildings",
     },
-    # Bathhouse
+    # Bathhouse (Spirited Away)
     {
         "id": "space-d3e3354a-fcda-5215-b99e-76e5745d6e96",
         "household_id": "household-4c5d6e7f-8g9h-0i1j-2k3l-4m5n6o7p8q9r",
