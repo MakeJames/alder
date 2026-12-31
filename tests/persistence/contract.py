@@ -151,18 +151,40 @@ class DocumentClientContract:
         stored_items.append("also changed")
         assert client.get(incoming.document_id).data == {"items": ["original"]}
 
-    @pytest.mark.parametrize("read", ["get", "fetch", "query"])
-    def test_read_isolation(self, client: DocumentClient, read: str) -> None:
+    def test_get_isolation(self, client: DocumentClient) -> None:
         """R-BICEP: Right."""
         original = client.put(
             Document("activity-1", {"type": "activity", "items": ["original"]})
         )
-        if read == "get":
-            document = client.get(original.document_id)
-        elif read == "fetch":
-            document = client.fetch([original.document_id])[0]
-        else:
-            document = client.query({"type": "activity"})[0]
+        document = client.get(original.document_id)
+        items = document.data["items"]
+        assert isinstance(items, list)
+        items.append("caller change")
+        assert client.get(original.document_id).data == {
+            "type": "activity",
+            "items": ["original"],
+        }
+
+    def test_fetch_isolation(self, client: DocumentClient) -> None:
+        """R-BICEP: Right."""
+        original = client.put(
+            Document("activity-1", {"type": "activity", "items": ["original"]})
+        )
+        document = client.fetch([original.document_id])[0]
+        items = document.data["items"]
+        assert isinstance(items, list)
+        items.append("caller change")
+        assert client.get(original.document_id).data == {
+            "type": "activity",
+            "items": ["original"],
+        }
+
+    def test_query_isolation(self, client: DocumentClient) -> None:
+        """R-BICEP: Right."""
+        original = client.put(
+            Document("activity-1", {"type": "activity", "items": ["original"]})
+        )
+        document = client.query({"type": "activity"})[0]
         items = document.data["items"]
         assert isinstance(items, list)
         items.append("caller change")
