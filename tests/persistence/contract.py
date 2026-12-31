@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from alder.persistence.client import DocumentClient
-from alder.persistence.document import Document
+from alder.persistence.document import Document, JsonObject
 from alder.persistence.errors import (
     DocumentConflictError,
     DocumentNotFoundError,
@@ -109,7 +109,7 @@ class DocumentClientContract:
             )
             for key in ["1", "2"]
         ]
-        for key, data in [
+        non_matching: list[tuple[str, JsonObject]] = [
             ("wrong-type", {"household_id": "house-a", "type": "event"}),
             ("wrong-house", {"household_id": "house-b", "type": "activity"}),
             ("wrong-case", {"household_id": "House-A", "type": "activity"}),
@@ -119,7 +119,8 @@ class DocumentClientContract:
                 "nested",
                 {"household_id": {"value": "house-a"}, "type": "activity"},
             ),
-        ]:
+        ]
+        for key, data in non_matching:
             client.put(Document(f"document-{key}", data))
         result = client.query({"household_id": "house-a", "type": "activity"})
         assert sorted(result, key=lambda doc: doc.document_id) == matching
