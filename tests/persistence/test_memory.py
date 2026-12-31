@@ -96,3 +96,46 @@ def test_concurrent_replacement() -> None:
     stored = client.get(original.document_id)
     assert stored in results
     assert stored.revision != original.revision
+
+
+def test_seed_documents() -> None:
+    """R-BICEP: Right."""
+    documents = [
+        Document("activity-1", {"name": "Kitchen"}),
+        Document("activity-2", {"name": "Hall"}),
+    ]
+    client = InMemoryDocumentClient(iter(documents))
+    stored = client.fetch([document.document_id for document in documents])
+    assert [document.data for document in stored] == [
+        document.data for document in documents
+    ]
+    assert all(document.revision for document in stored)
+    assert all(document.revision is None for document in documents)
+
+
+def test_seed_isolation() -> None:
+    """R-BICEP: Right."""
+    document = Document("activity-1", {"items": ["original"]})
+    first = InMemoryDocumentClient([document])
+    second = InMemoryDocumentClient([document])
+    items = document.data["items"]
+    assert isinstance(items, list)
+    items.append("fixture change")
+    assert first.get(document.document_id).data == {"items": ["original"]}
+    assert second.get(document.document_id).data == {"items": ["original"]}
+    first.put(replace(first.get(document.document_id), data={"items": []}))
+    assert second.get(document.document_id).data == {"items": ["original"]}
+
+
+def test_duplicate_seed_identifier() -> None:
+    """R-BICEP: Error."""
+    with pytest.raises(DocumentConflictError) as error:
+        InMemoryDocumentClient([Document("activity-1", {})] * 2)
+    assert error.value.document_id == "activity-1"
+
+
+def test_seed_with_revision() -> None:
+    """R-BICEP: Error."""
+    with pytest.raises(DocumentConflictError) as error:
+        InMemoryDocumentClient([Document("activity-1", {}, "opaque")])
+    assert error.value.document_id == "activity-1"
