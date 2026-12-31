@@ -77,3 +77,7 @@ test:
     uv run pytest
 
 verify: check test
+
+[positional-arguments]
+fixtures *args:
+    uv run python scripts/fixtures.py "$@"
