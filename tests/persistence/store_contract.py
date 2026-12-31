@@ -1,0 +1,317 @@
+"""Shared domain store tests for document client implementations."""
+
+import pytest
+
+from alder.domain.activity import Activity
+from alder.domain.household import Household, Space
+from alder.domain.membership import Member
+from alder.persistence.client import DocumentClient
+from alder.persistence.document import Document
+from alder.persistence.errors import (
+    DocumentConflictError,
+    DocumentNotFoundError,
+)
+from alder.persistence.mapping import DocumentMappingError
+from alder.persistence.stores import (
+    ActivityStore,
+    HouseholdStore,
+    MemberStore,
+    SpaceStore,
+)
+
+
+def _household(client: DocumentClient, identifier: str = "household-1") -> str:
+    HouseholdStore(client).put(
+        Household(household_id=identifier, name=identifier)
+    )
+    return identifier
+
+
+class DomainStoreContract:
+    """Run domain store tests using a fresh client fixture."""
+
+    def test_household_round_trip(self, client: DocumentClient) -> None:
+        """R-BICEP: Inverse."""
+        store = HouseholdStore(client)
+        model = Household(household_id="household-1", name="Home")
+        stored = store.put(model)
+        assert stored.model == model
+        assert stored.revision
+        assert store.get(model.household_id) == stored
+
+    def test_member_round_trip(self, client: DocumentClient) -> None:
+        """R-BICEP: Inverse."""
+        store = MemberStore(client)
+        model = Member(
+            member_id="member-1", name="Member", email="member@example.com"
+        )
+        stored = store.put(model)
+        assert store.get(model.member_id) == stored
+        assert stored.model == model
+
+    def test_household_replacement(self, client: DocumentClient) -> None:
+        """R-BICEP: Right."""
+        store = HouseholdStore(client)
+        original = store.put(Household(household_id="household-1", name="Home"))
+        model = original.model.model_copy(update={"name": "Renamed"})
+        updated = store.put(model, original.revision)
+        assert updated.model.name == "Renamed"
+        assert updated.revision != original.revision
+        assert store.get(model.household_id) == updated
+
+    def test_stale_replacement(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        store = HouseholdStore(client)
+        original = store.put(Household(household_id="household-1", name="Home"))
+        updated = store.put(
+            original.model.model_copy(update={"name": "Updated"}),
+            original.revision,
+        )
+        with pytest.raises(DocumentConflictError):
+            store.put(original.model, original.revision)
+        assert store.get("household-1") == updated
+
+    def test_bulk_member_retrieval(self, client: DocumentClient) -> None:
+        """R-BICEP: Boundary."""
+        store = MemberStore(client)
+        first = store.put(Member(member_id="member-1", name="First"))
+        second = store.put(Member(member_id="member-2", name="Second"))
+        assert store.fetch(["member-2", "member-1", "member-2"]) == [
+            second,
+            first,
+            second,
+        ]
+
+    def test_missing_member(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        with pytest.raises(DocumentNotFoundError) as error:
+            MemberStore(client).get("member-absent")
+        assert error.value.document_id == "member-absent"
+
+    def test_empty_bulk_member_retrieval(self, client: DocumentClient) -> None:
+        """R-BICEP: Boundary."""
+        assert MemberStore(client).fetch([]) == []
+
+    def test_space_round_trip(self, client: DocumentClient) -> None:
+        """R-BICEP: Inverse."""
+        household_id = _household(client)
+        store = SpaceStore(client, household_id)
+        model = Space(
+            space_id="space-1",
+            household_id=household_id,
+            display_name="Kitchen",
+        )
+        stored = store.put(model)
+        assert stored.model == model
+        assert store.get(model.space_id) == stored
+
+    def test_activity_round_trip(self, client: DocumentClient) -> None:
+        """R-BICEP: Inverse."""
+        household_id = _household(client)
+        SpaceStore(client, household_id).put(
+            Space(
+                space_id="space-1",
+                household_id=household_id,
+                display_name="Kitchen",
+            )
+        )
+        store = ActivityStore(client, household_id)
+        model = Activity(
+            activity_id="activity-1",
+            household_id=household_id,
+            name="Reset kitchen",
+            space_ids=["space-1"],
+        )
+        stored = store.put(model)
+        assert stored.model == model
+        assert store.get(model.activity_id) == stored
+
+    def test_household_scoped_list(self, client: DocumentClient) -> None:
+        """R-BICEP: Right."""
+        first_household = _household(client)
+        second_household = _household(client, "household-2")
+        store = SpaceStore(client, first_household)
+        first = store.put(
+            Space(
+                space_id="space-1",
+                household_id=first_household,
+                display_name="Kitchen",
+            )
+        )
+        SpaceStore(client, second_household).put(
+            Space(
+                space_id="space-2",
+                household_id=second_household,
+                display_name="Hall",
+            )
+        )
+        ActivityStore(client, first_household).put(
+            Activity(
+                activity_id="activity-1",
+                household_id=first_household,
+                name="Reset",
+            )
+        )
+        assert store.list() == [first]
+
+    def test_empty_household_list(self, client: DocumentClient) -> None:
+        """R-BICEP: Boundary."""
+        assert ActivityStore(client, _household(client)).list() == []
+
+    def test_other_household_get(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        first_household = _household(client)
+        second_household = _household(client, "household-2")
+        SpaceStore(client, second_household).put(
+            Space(
+                space_id="space-1",
+                household_id=second_household,
+                display_name="Hall",
+            )
+        )
+        with pytest.raises(DocumentNotFoundError) as error:
+            SpaceStore(client, first_household).get("space-1")
+        assert error.value.document_id == "space-1"
+
+    def test_other_household_fetch(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        first_household = _household(client)
+        second_household = _household(client, "household-2")
+        SpaceStore(client, first_household).put(
+            Space(
+                space_id="space-1",
+                household_id=first_household,
+                display_name="Kitchen",
+            )
+        )
+        SpaceStore(client, second_household).put(
+            Space(
+                space_id="space-2",
+                household_id=second_household,
+                display_name="Hall",
+            )
+        )
+        with pytest.raises(DocumentNotFoundError) as error:
+            SpaceStore(client, first_household).fetch(["space-1", "space-2"])
+        assert error.value.document_id == "space-2"
+
+    def test_other_household_write(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        first_household = _household(client)
+        second_household = _household(client, "household-2")
+        space = Space(
+            space_id="space-1",
+            household_id=second_household,
+            display_name="Hall",
+        )
+        with pytest.raises(ValueError, match="belongs to another household"):
+            SpaceStore(client, first_household).put(space)
+        assert not client.check("space-1")
+
+    def test_missing_household_reference(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        space = Space(
+            space_id="space-1",
+            household_id="household-absent",
+            display_name="Kitchen",
+        )
+        with pytest.raises(DocumentNotFoundError) as error:
+            SpaceStore(client, space.household_id).put(space)
+        assert error.value.document_id == space.household_id
+        assert not client.check(space.space_id)
+
+    def test_missing_activity_space_reference(
+        self, client: DocumentClient
+    ) -> None:
+        """R-BICEP: Error."""
+        household_id = _household(client)
+        activity = Activity(
+            activity_id="activity-1",
+            household_id=household_id,
+            name="Reset",
+            space_ids=["space-absent"],
+        )
+        with pytest.raises(DocumentNotFoundError) as error:
+            ActivityStore(client, household_id).put(activity)
+        assert error.value.document_id == "space-absent"
+        assert not client.check(activity.activity_id)
+
+    def test_other_household_space_reference(
+        self, client: DocumentClient
+    ) -> None:
+        """R-BICEP: Error."""
+        first = _household(client)
+        second = _household(client, "household-2")
+        SpaceStore(client, second).put(
+            Space(space_id="space-1", household_id=second, display_name="Hall")
+        )
+        activity = Activity(
+            activity_id="activity-1",
+            household_id=first,
+            name="Reset",
+            space_ids=["space-1"],
+        )
+        with pytest.raises(DocumentNotFoundError) as error:
+            ActivityStore(client, first).put(activity)
+        assert error.value.document_id == "space-1"
+        assert not client.check(activity.activity_id)
+
+    def test_mapping_failure(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        client.put(
+            Document(
+                "household-1",
+                {"type": "household", "schema_version": 2, "name": "Home"},
+            )
+        )
+        with pytest.raises(
+            DocumentMappingError, match="unsupported schema version"
+        ):
+            HouseholdStore(client).get("household-1")
+
+    def test_other_household_replacement(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        first = _household(client)
+        second = _household(client, "household-2")
+        source = SpaceStore(client, first).put(
+            Space(
+                space_id="space-1", household_id=first, display_name="Kitchen"
+            )
+        )
+        replacement = Space(
+            space_id="space-1", household_id=second, display_name="Hall"
+        )
+        with pytest.raises(DocumentNotFoundError) as error:
+            SpaceStore(client, second).put(replacement, source.revision)
+        assert error.value.document_id == "space-1"
+        assert SpaceStore(client, first).get("space-1") == source
+
+    def test_space_replacement(self, client: DocumentClient) -> None:
+        """R-BICEP: Right."""
+        household_id = _household(client)
+        store = SpaceStore(client, household_id)
+        stored = store.put(
+            Space(
+                space_id="space-1",
+                household_id=household_id,
+                display_name="Kitchen",
+            )
+        )
+        replacement = stored.model.model_copy(update={"display_name": "Hall"})
+        updated = store.put(replacement, stored.revision)
+        assert updated.model == replacement
+        assert updated.revision != stored.revision
+
+    def test_replacement_of_missing_space(self, client: DocumentClient) -> None:
+        """R-BICEP: Error."""
+        household_id = _household(client)
+        store = SpaceStore(client, household_id)
+        space = Space(
+            space_id="space-absent",
+            household_id=household_id,
+            display_name="Hall",
+        )
+        with pytest.raises(DocumentConflictError) as error:
+            store.put(space, "opaque")
+        assert error.value.document_id == space.space_id
+        assert not client.check(space.space_id)
