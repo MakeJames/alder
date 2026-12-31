@@ -33,7 +33,7 @@ MEMBERS = [
     },
     {
         "id": "member-9c0d1e2f-3g4h-5i6j-7k8l-9m0n1o2p3q4r",
-        "nane": "Thing",
+        "name": "Thing",
     },
     # The Potts (Chitty Chitty Bang Bang)
     {
@@ -46,7 +46,7 @@ MEMBERS = [
     },
     # Willy Wonka and the Chocolate Factory
     {
-        "id": "member-1o2p3q4r-5s6}t-7u8v-9w0x-1y2z3a4b5c",
+        "id": "member-1o2p3q4r-5s6t-7u8v-9w0x-1y2z3a4b5c",
         "name": "Willy Wonka",
     },
     {
@@ -63,11 +63,11 @@ MEMBERS = [
     },
     # The Bathhouse (Spirited Away)
     {
-        "id": "member-9w0x1y2z-3a4b-5c6d-7e8f-9g0h1i2j3k4l",
+        "id": "member-19a30918-ad1f-5aa4-b969-27376214fde5",
         "name": "Yubaba",
     },
     {
-        "id": "member-3a4b5c6d-7e8f-9g0h-1i2j-3k4l5m6n7o8p",
+        "id": "member-db613e72-e8c3-539a-a680-e7f5efc710b7",
         "name": "Haku",
     },
     {
