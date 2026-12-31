@@ -9,7 +9,7 @@ from alder.persistence.stores import (
     SpaceStore,
 )
 from local_data import ACTIVITIES, HOUSEHOLDS, MEMBERS, SPACES
-from local_data.documents import domain_documents
+from scripts.fixture_loader import domain_documents
 
 
 def test_domain_fixture_documents() -> None:

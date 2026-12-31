@@ -1,4 +1,6 @@
-"""Map development fixtures to versioned domain documents."""
+"""Convert static development fixtures to application objects."""
+
+from pydantic import TypeAdapter
 
 from alder.persistence.document import Document
 from alder.persistence.mapping import (
@@ -7,11 +9,13 @@ from alder.persistence.mapping import (
     MEMBER_MAPPER,
     SPACE_MAPPER,
 )
+from alder.presentation.models import HomeSelection
+from local_data import ACTIVITIES, HOUSEHOLDS, MEMBERS, SPACES
+from local_data.presentation import HOME_SELECTIONS
 
-from .activities import ACTIVITIES
-from .households import HOUSEHOLDS
-from .members import MEMBERS
-from .spaces import SPACES
+HOME_SELECTIONS_ADAPTER: TypeAdapter[tuple[HomeSelection, ...]] = TypeAdapter(
+    tuple[HomeSelection, ...]
+)
 
 
 def domain_documents() -> list[Document]:
@@ -51,3 +55,18 @@ def domain_documents() -> list[Document]:
             for row in ACTIVITIES
         ],
     ]
+
+
+def home_selections() -> tuple[HomeSelection, ...]:
+    """Validate the static home selection fixtures.
+
+    Returns:
+        Typed selections for the presentation hydrator.
+
+    Raises:
+        ValidationError: If a selection contains invalid fields.
+
+    """
+    return HOME_SELECTIONS_ADAPTER.validate_python(
+        HOME_SELECTIONS, extra="forbid"
+    )

@@ -24,8 +24,7 @@ from local_data import (
     HOUSEHOLDS,
     SPACES,
 )
-from local_data.documents import domain_documents
-from local_data.presentation import HOME_SELECTIONS
+from scripts.fixture_loader import domain_documents, home_selections
 
 
 @pytest.fixture
@@ -34,7 +33,7 @@ def client() -> DocumentClient:
     return InMemoryDocumentClient(domain_documents())
 
 
-@pytest.mark.parametrize("selection", HOME_SELECTIONS)
+@pytest.mark.parametrize("selection", home_selections())
 def test_fixture_home_selection(
     client: DocumentClient, selection: HomeSelection
 ) -> None:
@@ -95,7 +94,7 @@ def test_fixture_home_selection(
     recorded_client.query.assert_not_called()
 
 
-@pytest.mark.parametrize("selection", HOME_SELECTIONS)
+@pytest.mark.parametrize("selection", home_selections())
 def test_fixture_context_references(selection: HomeSelection) -> None:
     """R-BICEP: Cross-check."""
     calendar = {
@@ -124,7 +123,7 @@ def test_fixture_context_references(selection: HomeSelection) -> None:
 
 def test_fixture_empty_selection(client: DocumentClient) -> None:
     """R-BICEP: Boundary."""
-    household_id = HOME_SELECTIONS[0].household_id
+    household_id = home_selections()[0].household_id
     recorded_client = Mock(spec=DocumentClient, wraps=client)
 
     view = hydrate_home(recorded_client, HomeSelection(household_id))
