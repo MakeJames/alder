@@ -5,118 +5,86 @@
 ## Context
 
 Alder's web and scheduler runtimes
-need to retrieve relevant subsets of independently addressable documents.
-The application should be able to operate against representative fixtures
-or a persistent document store
-without changing its domain objects or application services.
+retrieve different subsets of household documents.
+Application stores need a common interface
+for both fixture-backed development and persistent storage.
 
 ## Decision
 
-Use a synchronous structural protocol,
-`alder.persistence.client.DocumentClient`,
+Introduce a synchronous `DocumentClient` protocol,
 injected into application stores.
 
-A document comprises a stable identifier,
-a JSON object containing the application payload,
-and an optional opaque revision.
-Domain mapping, including document types and schema versions,
-is a separate responsibility (#15).
-The client does not interpret identifiers or household relationships.
+Each document comprises a stable identifier,
+a JSON payload and an optional opaque revision.
 
 | Operation | Result |
 | --- | --- |
-| `check(id)` | Boolean existence check |
+| `check(id)` | Whether the document exists |
 | `get(id)` | Document with its current revision |
 | `fetch(ids)` | Documents in input order, including repeated identifiers |
-| `query(match)` | Unordered list of documents matching all supplied fields |
+| `query(match)` | Documents matching all supplied fields |
 | `put(document)` | Stored document with its new revision |
 
-A missing individual or bulk document raises `DocumentNotFoundError`.
-Bulk reads return no partial list;
-an empty request returns an empty list.
-Checks return false for absent documents,
-not for failures communicating with the provider.
+Queries match one or more plain, top-level fields
+against exact, case-sensitive string values.
+Results are unordered.
+An empty bulk request or a query with zero matches
+returns an empty list.
 
-Queries match a non-empty mapping of top-level string fields exactly.
-This is sufficient for initial document-type and household lookups.
-It is not a general query language.
-Range queries, sorting and explicit pagination
-should be considered against actual retrieval needs.
-No results is an empty list;
-the order of query results is not part of the contract.
-
-The client returns independent document snapshots
-and must not retain mutable references to caller-owned payloads.
+A missing document raises `DocumentNotFoundError`
+when retrieved through `get` or `fetch`.
+Bulk retrieval raises on the first missing identifier
+in request order.
+Existence checks return false for absent documents.
 
 ## Concurrency
 
-A document with no revision represents a create-only operation.
-A document with a revision represents a conditional full replacement.
+A write without a revision creates a new document.
+A write with the current revision replaces its complete payload.
 
-The provider must atomically enforce these preconditions.
-Duplicate creates,
-stale revisions and attempted updates of absent documents
+The provider enforces these preconditions atomically.
+Duplicate creates, stale revisions and updates to absent documents
 raise `DocumentConflictError`.
-Every successful write returns the new opaque revision;
-the client does not modify the submitted document.
 
-A failed transport operation raises `DocumentTransportError`.
-It is not evidence that a write did not take place;
-callers should inspect the current document before retrying.
+Successful writes return a new revision.
+Clients return independent snapshots
+and preserve the submitted document.
 
-For example:
+Provider communication failures raise `DocumentTransportError`.
+Following a failed write,
+inspect the current document before retrying.
 
-```python
-from dataclasses import replace
+## Responsibilities
 
-from alder.persistence.document import Document
+Application stores map documents to domain objects (#15).
+Stores and application services resolve references
+and enforce household access.
+The event journal enforces immutability
+and idempotent ingestion (#16).
 
-created = client.put(Document("activity-123", {"name": "Reset kitchen"}))
-updated = client.put(replace(created, data={"name": "Reset the kitchen"}))
-```
+Adapters translate provider identifiers and revisions
+and manage connections, lifecycle and readiness.
+Applications treat revision tokens as opaque values.
 
-Event immutability and idempotent journal ingestion
-are store-level requirements (#16),
-not generic document client behaviour.
+CouchDB indexes, Mango selectors, changes feeds,
+replication and conflict resolution
+belong to the provider integration.
 
-## Provider-specific capabilities
+## Contract testing
 
-A CouchDB adapter translates identifiers and revisions
-to and from its own metadata.
-The application must not inspect or manufacture revision tokens.
-
-Bulk reads and exact-match queries
-are implemented using the provider's retrieval mechanisms.
-Any paging needed to fulfil the common contract is an adapter detail.
-CouchDB-specific indexes, Mango selectors, changes feeds,
-replication and conflict resolution remain outside this interface.
-A query is not an authorisation boundary;
-stores and application services must enforce household access.
-
-Client connection settings, lifecycles, failure translation
-and database readiness belong to the individual adapters.
-
-## Contract tests
-
+Each adapter inherits
 `tests.persistence.contract.DocumentClientContract`
-defines the shared observable behaviours.
-Each implementation provides a function-scoped `client` fixture
-which returns a fresh, empty store,
-and inherits the contract in its test suite.
+and supplies a function-scoped `client` fixture
+with a fresh, empty store.
 
-```python
-class TestMemoryDocumentClient(DocumentClientContract):
-    pass
-```
-
-The in-memory implementation (#13) and CouchDB implementation (#14)
-will run these same tests.
-Provider-specific transport failure and lifecycle tests
-remain the adapter's responsibility.
+The in-memory (#13) and CouchDB (#14) clients
+run the same contract tests.
+Adapter-specific tests cover transport failures
+and connection lifecycle.
 
 ## Reconsideration
 
-Extend the contract where application retrieval requirements demonstrate a need.
-Do not introduce generic query builders,
-an asynchronous interface or provider-specific operations
-until a workload requires them.
+Extend the interface when a store requires range queries,
+ordering or explicit pagination.
+Introduce asynchronous operations
+when a runtime requires them.
