@@ -14,7 +14,7 @@ from alder.persistence.errors import (
 
 
 def test_new_document() -> None:
-    """A new document has a stable identifier and no revision."""
+    """R-BICEP: Right."""
     document = Document("activity-1", {"name": "Reset kitchen"})
     assert document.document_id == "activity-1"
     assert document.data == {"name": "Reset kitchen"}
@@ -33,13 +33,13 @@ def test_new_document() -> None:
 def test_empty_metadata(
     document_id: str, revision: str | None, message: str
 ) -> None:
-    """Reject an empty document identity or revision."""
+    """R-BICEP: Boundary."""
     with pytest.raises(ValueError, match=message):
         Document(document_id, {}, revision)
 
 
 def test_replace_document() -> None:
-    """Prepare a conditional write without altering the original document."""
+    """R-BICEP: Right."""
     original = Document("activity-1", {"name": "Kitchen"}, "opaque")
     updated = replace(original, data={"name": "Hall"})
     assert updated.document_id == original.document_id
@@ -53,7 +53,7 @@ def test_replace_document() -> None:
 def test_document_error_identity(
     error_type: type[DocumentNotFoundError] | type[DocumentConflictError],
 ) -> None:
-    """Expose a document identity and common catchable error type."""
+    """R-BICEP: Right."""
     error = error_type("event-1")
     assert isinstance(error, DocumentClientError)
     assert error.document_id == "event-1"
@@ -61,7 +61,7 @@ def test_document_error_identity(
 
 
 def test_transport_error() -> None:
-    """Represent a transport failure without claiming a missing document."""
+    """R-BICEP: Right."""
     error = DocumentTransportError("Document store unavailable")
     assert isinstance(error, DocumentClientError)
     assert not isinstance(error, DocumentNotFoundError)

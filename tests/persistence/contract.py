@@ -1,4 +1,4 @@
-"""Reusable behavioural contract for every document client.
+"""Shared tests for document client implementations.
 
 An implementation inherits DocumentClientContract in a test_*.py module
 and supplies a function-scoped client fixture with an empty document store.
@@ -17,17 +17,17 @@ from alder.persistence.errors import (
 
 
 class DocumentClientContract:
-    """Provider-independent requirements for a document client."""
+    """Tests each document client must pass."""
 
     def test_missing_document(self, client: DocumentClient) -> None:
-        """Distinguish a missing document from a successful retrieval."""
+        """R-BICEP: Error."""
         assert client.check("activity-missing") is False
         with pytest.raises(DocumentNotFoundError) as error:
             client.get("activity-missing")
         assert error.value.document_id == "activity-missing"
 
     def test_create_and_retrieve(self, client: DocumentClient) -> None:
-        """Create, check and read a document with a generated revision."""
+        """R-BICEP: Right."""
         incoming = Document("activity-1", {"name": "Reset kitchen"})
         created = client.put(incoming)
         assert client.check(incoming.document_id) is True
@@ -39,7 +39,7 @@ class DocumentClientContract:
         assert client.get(incoming.document_id) == created
 
     def test_duplicate_creation(self, client: DocumentClient) -> None:
-        """A create must not silently overwrite an existing document."""
+        """R-BICEP: Error."""
         incoming = Document("activity-1", {"name": "Kitchen"})
         created = client.put(incoming)
         with pytest.raises(DocumentConflictError) as error:
@@ -48,7 +48,7 @@ class DocumentClientContract:
         assert client.get(incoming.document_id) == created
 
     def test_replace_with_revision(self, client: DocumentClient) -> None:
-        """A matching revision permits full replacement, not a merge."""
+        """R-BICEP: Right."""
         original = client.put(
             Document("activity-1", {"name": "Kitchen", "active": True})
         )
@@ -63,7 +63,7 @@ class DocumentClientContract:
         assert client.get(original.document_id) == updated
 
     def test_stale_revision(self, client: DocumentClient) -> None:
-        """A stale writer cannot overwrite a more recent successful write."""
+        """R-BICEP: Error."""
         original = client.put(Document("activity-1", {"name": "Kitchen"}))
         other_reader = client.get(original.document_id)
         updated = client.put(replace(original, data={"name": "Hall"}))
@@ -73,18 +73,18 @@ class DocumentClientContract:
         assert client.get(original.document_id) == updated
 
     def test_update_of_missing_document(self, client: DocumentClient) -> None:
-        """Supplying a revision never implicitly creates a new document."""
+        """R-BICEP: Error."""
         with pytest.raises(DocumentConflictError) as error:
             client.put(Document("activity-missing", {}, "opaque"))
         assert error.value.document_id == "activity-missing"
         assert client.check("activity-missing") is False
 
     def test_fetch_empty(self, client: DocumentClient) -> None:
-        """An empty batch requires no documents."""
+        """R-BICEP: Boundary."""
         assert client.fetch([]) == []
 
     def test_fetch_order_and_repetitions(self, client: DocumentClient) -> None:
-        """Retrieve documents in requested order with repeated identifiers."""
+        """R-BICEP: Boundary."""
         first = client.put(Document("activity-1", {"name": "Kitchen"}))
         second = client.put(Document("activity-2", {"name": "Hall"}))
         assert client.fetch(
@@ -92,14 +92,14 @@ class DocumentClientContract:
         ) == [second, first, second]
 
     def test_fetch_missing(self, client: DocumentClient) -> None:
-        """An incomplete batch fails with the first missing identifier."""
+        """R-BICEP: Error."""
         client.put(Document("activity-1", {}))
         with pytest.raises(DocumentNotFoundError) as error:
             client.fetch(["activity-1", "absent-1", "absent-2"])
         assert error.value.document_id == "absent-1"
 
     def test_query_exact_match(self, client: DocumentClient) -> None:
-        """Queries match all supplied top-level string fields exactly."""
+        """R-BICEP: Right."""
         matching = [
             client.put(
                 Document(
@@ -125,7 +125,7 @@ class DocumentClientContract:
         assert sorted(result, key=lambda doc: doc.document_id) == matching
 
     def test_query_empty_result(self, client: DocumentClient) -> None:
-        """A valid query with no matches returns an empty list."""
+        """R-BICEP: Boundary."""
         assert client.query({"type": "activity"}) == []
 
     @pytest.mark.parametrize(
@@ -135,12 +135,12 @@ class DocumentClientContract:
     def test_invalid_query(
         self, client: DocumentClient, match: dict[str, str]
     ) -> None:
-        """Do not accept empty queries or provider-specific operators."""
+        """R-BICEP: Boundary."""
         with pytest.raises(ValueError, match=r".+"):
             client.query(match)
 
     def test_write_isolation(self, client: DocumentClient) -> None:
-        """Mutating submitted or returned payloads cannot change stored data."""
+        """R-BICEP: Right."""
         incoming = Document("activity-1", {"items": ["original"]})
         stored = client.put(incoming)
         incoming_items = incoming.data["items"]
@@ -153,7 +153,7 @@ class DocumentClientContract:
 
     @pytest.mark.parametrize("read", ["get", "fetch", "query"])
     def test_read_isolation(self, client: DocumentClient, read: str) -> None:
-        """Returned nested payloads are not storage references."""
+        """R-BICEP: Right."""
         original = client.put(
             Document("activity-1", {"type": "activity", "items": ["original"]})
         )
@@ -172,7 +172,7 @@ class DocumentClientContract:
         }
 
     def test_repeated_fetch_isolation(self, client: DocumentClient) -> None:
-        """Repeated IDs return independent snapshots, not aliases."""
+        """R-BICEP: Boundary."""
         stored = client.put(Document("activity-1", {"items": ["original"]}))
         first, second = client.fetch([stored.document_id, stored.document_id])
         first_items = first.data["items"]
@@ -182,7 +182,7 @@ class DocumentClientContract:
         assert client.get(stored.document_id).data == {"items": ["original"]}
 
     def test_query_reflects_replacement(self, client: DocumentClient) -> None:
-        """A result reflects the most recent successful replacement."""
+        """R-BICEP: Right."""
         created = client.put(
             Document(
                 "activity-1", {"type": "activity", "household_id": "house-a"}

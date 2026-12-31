@@ -11,7 +11,7 @@ from alder.persistence.document import DOCUMENT_ADAPTER, Document
 
 @pytest.mark.parametrize("encoding", ["python", "json"])
 def test_document_adapter(encoding: str) -> None:
-    """Validate an envelope and preserve its JSON data."""
+    """R-BICEP: Right."""
     payload = {
         "document_id": "activity-1",
         "revision": "opaque",
@@ -35,7 +35,7 @@ def test_document_adapter(encoding: str) -> None:
 
 
 def test_document_adapter_defaults_revision() -> None:
-    """A new document defaults to an absent revision."""
+    """R-BICEP: Boundary."""
     doc = DOCUMENT_ADAPTER.validate_python(
         {"document_id": "activity-1", "data": {}}, extra="forbid"
     )
@@ -65,13 +65,13 @@ def test_document_adapter_defaults_revision() -> None:
 def test_document_adapter_rejects_invalid_envelope(
     payload: dict[str, object],
 ) -> None:
-    """Report invalid metadata, unknown fields and non-JSON payload values."""
+    """R-BICEP: Boundary."""
     with pytest.raises(ValidationError):
         DOCUMENT_ADAPTER.validate_python(payload, extra="forbid")
 
 
 def test_document_adapter_serialisation() -> None:
-    """Round-trip a document as JSON through the same adapter."""
+    """R-BICEP: Inverse."""
     original = Document(
         "activity-1", {"name": "Kitchen", "details": {"effort": 3}}, "opaque"
     )

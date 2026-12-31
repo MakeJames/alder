@@ -1,4 +1,4 @@
-"""Represent independently addressable JSON documents."""
+"""Document representation and validation."""
 
 from dataclasses import dataclass
 
@@ -20,12 +20,15 @@ type JsonObject = dict[str, JsonValue]
 class Document:
     """A document and its persistence metadata.
 
-    The document identifier is stable and independent of the provider.
-    The revision is an opaque token, not part of the domain payload.
-    A new document has no revision.
+    Attributes:
+        document_id: The stable document identifier.
+        data: The application payload as a mutable JSON object.
+        revision: The opaque revision supplied by the client.
+            None for a new document.
 
-    The payload is mutable JSON data.
-    Clients must isolate it from their internal state on reads and writes.
+    Raises:
+        ValueError: If the identifier or a supplied revision is empty.
+
     """
 
     document_id: str
@@ -33,7 +36,12 @@ class Document:
     revision: str | None = None
 
     def __post_init__(self) -> None:
-        """Require non-empty identifiers and supplied revision tokens."""
+        """Validate the document identifier and revision.
+
+        Raises:
+            ValueError: If the identifier or a supplied revision is empty.
+
+        """
         if not self.document_id:
             raise ValueError("Document identifier cannot be empty")
         if self.revision == "":
