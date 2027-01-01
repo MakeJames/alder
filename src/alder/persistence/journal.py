@@ -2,8 +2,7 @@
 
 from datetime import datetime
 
-from alder.domain.event import Event
-from alder.domain.shared import as_utc
+from alder.domain.event import Event, EventPressure, EventType
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
 from alder.persistence.errors import (
@@ -11,6 +10,7 @@ from alder.persistence.errors import (
     DocumentNotFoundError,
 )
 from alder.persistence.mapping import EVENT_MAPPER
+from alder.persistence.query import TimestampRange
 from alder.persistence.stores import HouseholdStore
 
 
@@ -97,22 +97,26 @@ class EventJournal:
     def list(
         self,
         *,
+        since: datetime,
+        before: datetime,
         subject_id: str | None = None,
-        since: datetime | None = None,
-        before: datetime | None = None,
+        event_type: EventType | None = None,
+        event_pressure: EventPressure | None = None,
     ) -> list[Event]:
         """Retrieve events in effective time order.
 
         Effective time is the occurrence timestamp when present,
         otherwise the creation timestamp.
         Events with equal effective times are ordered by identifier.
-        The client filters by household and subject;
-        the journal applies time bounds and ordering.
+        The client applies the time bounds and all supplied filters.
+        The journal hydrates and orders only matching events.
 
         Args:
-            subject_id: Restrict results to this subject, if supplied.
             since: Inclusive lower time bound, with timezone.
             before: Exclusive upper time bound, with timezone.
+            subject_id: Restrict results to this subject, if supplied.
+            event_type: Restrict results to this event type, if supplied.
+            event_pressure: Restrict results to this pressure, if supplied.
 
         Returns:
             Matching events in ascending effective time order.
@@ -124,22 +128,19 @@ class EventJournal:
             DocumentTransportError: If communication with the provider fails.
 
         """
-        since = as_utc(since) if since is not None else None
-        before = as_utc(before) if before is not None else None
-        if since is not None and before is not None and since > before:
-            raise ValueError("Time range is reversed")
-
+        interval = TimestampRange("effective_at", since, before)
         match = {"type": "event", "household_id": self._household_id}
         if subject_id is not None:
             match["subject_id"] = subject_id
+        if event_type is not None:
+            match["event_type"] = event_type.value
+        if event_pressure is not None:
+            match["event_pressure"] = event_pressure.value
 
-        events = [self._read(doc) for doc in self._client.query(match)]
+        events = [
+            self._read(doc)
+            for doc in self._client.query(match, interval=interval)
+        ]
         return sorted(
-            (
-                event
-                for event in events
-                if (since is None or event.effective >= since)
-                and (before is None or event.effective < before)
-            ),
-            key=lambda event: (event.effective, event.event_id),
+            events, key=lambda event: (event.effective, event.event_id)
         )
