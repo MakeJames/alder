@@ -7,14 +7,15 @@ from freezegun import freeze_time
 from pydantic import ValidationError
 
 from alder.domain.calendar import CalendarEntry
+from tests.identifiers import sample_id
 
 
 @pytest.fixture
 def calendar_entry() -> dict:
     """Return a sample calendar entry."""
     return {
-        "calendar_id": "calendar-1",
-        "household_id": "household-1",
+        "calendar_id": sample_id("calendar-1"),
+        "household_id": sample_id("household-1"),
         "name": "Birthday Party",
         "description": "A fun birthday party for the whole family.",
         "duration": "01:00:00",
@@ -29,8 +30,8 @@ class TestCalendarEntry:
     def test_calendar_entry_creation(self, calendar_entry: dict) -> None:
         """R-BICEP: Right."""
         entry = CalendarEntry(**calendar_entry)
-        assert entry.calendar_id == "calendar-1"
-        assert entry.household_id == "household-1"
+        assert entry.calendar_id == sample_id("calendar-1")
+        assert entry.household_id == sample_id("household-1")
         assert entry.name == "Birthday Party"
         assert entry.description == "A fun birthday party for the whole family."
         assert entry.duration == timedelta(hours=1)
@@ -40,8 +41,8 @@ class TestCalendarEntry:
     @pytest.mark.parametrize(
         "space_ids",
         [
-            (["space-1", "space-2"]),
-            (["space-1"]),
+            ([sample_id("space-1"), sample_id("space-2")]),
+            ([sample_id("space-1")]),
             ([]),
         ],
     )

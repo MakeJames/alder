@@ -3,9 +3,17 @@
 from enum import StrEnum
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import ConfigDict, EmailStr, Field
 
-from alder.domain.shared import Identifier, Name, UtcDatetime
+from alder.domain.identifier import IdentifierNamespace
+from alder.domain.shared import (
+    HouseholdIdentifier,
+    IdentifiedModel,
+    MemberIdentifier,
+    MembershipIdentifier,
+    Name,
+    UtcDatetime,
+)
 
 
 class MembershipEvent(StrEnum):
@@ -15,7 +23,7 @@ class MembershipEvent(StrEnum):
     LEFT = "membership.left"
 
 
-class Member(BaseModel):
+class Member(IdentifiedModel):
     """A household member model.
 
     Attributes:
@@ -26,7 +34,9 @@ class Member(BaseModel):
 
     """
 
-    member_id: Identifier = Field(frozen=True)
+    _identifier_namespace = IdentifierNamespace.MEMBER
+
+    member_id: MemberIdentifier = Field(frozen=True)
     name: Name
 
     email: Optional[EmailStr] = None
@@ -38,7 +48,7 @@ class Member(BaseModel):
     )
 
 
-class Membership(BaseModel):
+class Membership(IdentifiedModel):
     """An individual's participation in a household.
 
     By strict definition, a person can only be a member of one household.
@@ -55,9 +65,11 @@ class Membership(BaseModel):
 
     """
 
-    membership_id: Identifier
-    household_id: Identifier
-    member_id: Identifier
+    _identifier_namespace = IdentifierNamespace.MEMBERSHIP
+
+    membership_id: MembershipIdentifier
+    household_id: HouseholdIdentifier
+    member_id: MemberIdentifier
 
     membership_event: MembershipEvent
     event_date: UtcDatetime

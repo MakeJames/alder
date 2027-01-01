@@ -2,26 +2,37 @@
 
 from datetime import UTC, date, datetime, time, timedelta
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
-from alder.domain.shared import Identifier, Name, OptionalMarkdown, UtcDatetime
+from alder.domain.identifier import IdentifierNamespace
+from alder.domain.shared import (
+    CalendarIdentifier,
+    HouseholdIdentifier,
+    IdentifiedModel,
+    Name,
+    OptionalMarkdown,
+    SpaceIdentifier,
+    UtcDatetime,
+)
 
 
-class CalendarEntry(BaseModel):
+class CalendarEntry(IdentifiedModel):
     """An anticipated household occasion."""
+
+    _identifier_namespace = IdentifierNamespace.CALENDAR
 
     model_config = ConfigDict(
         validate_assignment=True,
         validate_default=True,
     )
 
-    calendar_id: Identifier = Field(frozen=True)
-    household_id: Identifier = Field(frozen=True)
+    calendar_id: CalendarIdentifier = Field(frozen=True)
+    household_id: HouseholdIdentifier = Field(frozen=True)
 
     name: Name
     description: OptionalMarkdown = None
 
-    space_ids: list[Identifier] = Field(default_factory=list)
+    space_ids: list[SpaceIdentifier] = Field(default_factory=list)
 
     event_date: date
     event_time: time | None = None

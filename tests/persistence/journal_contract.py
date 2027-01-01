@@ -14,6 +14,7 @@ from alder.persistence.errors import (
 )
 from alder.persistence.journal import EventJournal
 from alder.persistence.stores import HouseholdStore
+from tests.identifiers import sample_id
 
 BASELINE = datetime(2027, 1, 1, 10, 30, tzinfo=UTC)
 HISTORY_START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -21,10 +22,10 @@ HISTORY_END = datetime(2027, 2, 1, tzinfo=UTC)
 
 
 def example_event(
-    identifier: str = "event-1",
-    household_id: str = "household-1",
+    identifier: str = sample_id("event-1"),
+    household_id: str = sample_id("household-1"),
     *,
-    subject_id: str | None = "activity-1",
+    subject_id: str | None = sample_id("activity-1"),
     created: datetime = BASELINE,
     occurred: datetime | None = None,
 ) -> Event:
@@ -35,7 +36,7 @@ def example_event(
         event_type=EventType.OBSERVATION,
         event_pressure=EventPressure.PENDING,
         name="Tap leaking",
-        created_by="member-1",
+        created_by=sample_id("member-1"),
         subject_id=subject_id,
         created=created,
         occurred=occurred,
@@ -48,11 +49,14 @@ class EventJournalContract:
     @pytest.fixture
     def journal(self, client: DocumentClient) -> EventJournal:
         """Create two households and return the first journal."""
-        for household_id in ("household-1", "household-2"):
+        for household_id in (
+            sample_id("household-1"),
+            sample_id("household-2"),
+        ):
             HouseholdStore(client).put(
                 Household(household_id=household_id, name=household_id)
             )
-        return EventJournal(client, "household-1")
+        return EventJournal(client, sample_id("household-1"))
 
     def test_event_round_trip(self, journal: EventJournal) -> None:
         """R-BICEP: Inverse."""
@@ -102,7 +106,7 @@ class EventJournalContract:
         event = example_event()
         correction = event.model_copy(
             update={
-                "event_id": "event-2",
+                "event_id": sample_id("event-2"),
                 "event_type": EventType.CORRECTION,
                 "event_pressure": EventPressure.RESOLVED,
                 "linked_event_id": event.event_id,
@@ -126,31 +130,28 @@ class EventJournalContract:
     ) -> None:
         """R-BICEP: Right."""
         first = example_event()
-        second = example_event("event-2").model_copy(
-            update={"created_by": "member-2"}
+        second = example_event(sample_id("event-2")).model_copy(
+            update={"created_by": sample_id("member-2")}
         )
-        shared = EventJournal(client, "household-1")
+        shared = EventJournal(client, sample_id("household-1"))
         journal.append(first)
         shared.append(second)
-        assert journal.list(since=HISTORY_START, before=HISTORY_END) == [
-            first,
-            second,
-        ]
-        assert shared.list(since=HISTORY_START, before=HISTORY_END) == [
-            first,
-            second,
-        ]
+        expected = sorted([first, second], key=lambda event: event.event_id)
+        assert journal.list(since=HISTORY_START, before=HISTORY_END) == expected
+        assert shared.list(since=HISTORY_START, before=HISTORY_END) == expected
 
     def test_household_isolation(
         self, client: DocumentClient, journal: EventJournal
     ) -> None:
         """R-BICEP: Right."""
         first = example_event()
-        other = example_event("event-2", "household-2")
+        other = example_event(sample_id("event-2"), sample_id("household-2"))
         journal.append(first)
-        EventJournal(client, "household-2").append(other)
+        EventJournal(client, sample_id("household-2")).append(other)
         assert journal.list(
-            since=HISTORY_START, before=HISTORY_END, subject_id="activity-1"
+            since=HISTORY_START,
+            before=HISTORY_END,
+            subject_id=sample_id("activity-1"),
         ) == [first]
         with pytest.raises(DocumentNotFoundError):
             journal.get(other.event_id)
@@ -158,7 +159,7 @@ class EventJournalContract:
     def test_cross_household_append(self, journal: EventJournal) -> None:
         """R-BICEP: Error."""
         with pytest.raises(ValueError, match="another household"):
-            journal.append(example_event(household_id="household-2"))
+            journal.append(example_event(household_id=sample_id("household-2")))
 
     def test_cross_household_duplicate(
         self, client: DocumentClient, journal: EventJournal
@@ -167,21 +168,23 @@ class EventJournalContract:
         event = example_event()
         journal.append(event)
         original = client.get(event.event_id)
-        other = EventJournal(client, "household-2")
+        other = EventJournal(client, sample_id("household-2"))
         with pytest.raises(DocumentConflictError):
-            other.append(example_event(household_id="household-2"))
+            other.append(example_event(household_id=sample_id("household-2")))
         assert client.get(event.event_id) == original
 
     def test_missing_household(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         with pytest.raises(DocumentNotFoundError):
-            EventJournal(client, "household-1").append(example_event())
-        assert not client.check("event-1")
+            EventJournal(client, sample_id("household-1")).append(
+                example_event()
+            )
+        assert not client.check(sample_id("event-1"))
 
     def test_missing_event(self, journal: EventJournal) -> None:
         """R-BICEP: Error."""
         with pytest.raises(DocumentNotFoundError):
-            journal.get("event-absent")
+            journal.get(sample_id("event-absent"))
 
     def test_empty_journal(self, journal: EventJournal) -> None:
         """R-BICEP: Boundary."""
@@ -191,16 +194,22 @@ class EventJournalContract:
         """R-BICEP: Right."""
         target = example_event()
         journal.append(target)
-        journal.append(example_event("event-2", subject_id="calendar-1"))
-        journal.append(example_event("event-3", subject_id=None))
+        journal.append(
+            example_event(
+                sample_id("event-2"), subject_id=sample_id("calendar-1")
+            )
+        )
+        journal.append(example_event(sample_id("event-3"), subject_id=None))
         assert journal.list(
-            since=HISTORY_START, before=HISTORY_END, subject_id="activity-1"
+            since=HISTORY_START,
+            before=HISTORY_END,
+            subject_id=sample_id("activity-1"),
         ) == [target]
         assert (
             journal.list(
                 since=HISTORY_START,
                 before=HISTORY_END,
-                subject_id="activity-absent",
+                subject_id=sample_id("activity-absent"),
             )
             == []
         )
@@ -208,25 +217,28 @@ class EventJournalContract:
     def test_effective_order(self, journal: EventJournal) -> None:
         """R-BICEP: Right."""
         earlier = example_event(
-            "event-3", occurred=BASELINE - timedelta(days=30)
+            sample_id("event-3"), occurred=BASELINE - timedelta(days=30)
         )
-        same_time_a = example_event("event-1")
-        same_time_b = example_event("event-2")
+        same_time_a = example_event(sample_id("event-1"))
+        same_time_b = example_event(sample_id("event-2"))
         for event in (same_time_b, same_time_a, earlier):
             journal.append(event)
         assert journal.list(since=HISTORY_START, before=HISTORY_END) == [
             earlier,
-            same_time_a,
-            same_time_b,
+            *sorted(
+                [same_time_a, same_time_b], key=lambda event: event.event_id
+            ),
         ]
 
     def test_time_bounds(self, journal: EventJournal) -> None:
         """R-BICEP: Boundary."""
         prior = example_event(
-            "event-1", occurred=BASELINE - timedelta(seconds=1)
+            sample_id("event-1"), occurred=BASELINE - timedelta(seconds=1)
         )
-        start = example_event("event-2")
-        end = example_event("event-3", created=BASELINE + timedelta(hours=1))
+        start = example_event(sample_id("event-2"))
+        end = example_event(
+            sample_id("event-3"), created=BASELINE + timedelta(hours=1)
+        )
         for event in (end, prior, start):
             journal.append(event)
         assert journal.list(since=BASELINE, before=end.created) == [start]
@@ -237,10 +249,10 @@ class EventJournalContract:
     def test_timezone_order(self, journal: EventJournal) -> None:
         """R-BICEP: Cross-check."""
         earlier = example_event(
-            "event-2",
+            sample_id("event-2"),
             occurred=datetime.fromisoformat("2027-01-01T11:00:00+02:00"),
         )
-        later = example_event("event-1")
+        later = example_event(sample_id("event-1"))
         journal.append(later)
         journal.append(earlier)
         assert journal.list(since=HISTORY_START, before=BASELINE) == [earlier]
@@ -252,12 +264,18 @@ class EventJournalContract:
     def test_subject_and_time_filter(self, journal: EventJournal) -> None:
         """R-BICEP: Right."""
         target = example_event()
-        older = example_event("event-2", occurred=BASELINE - timedelta(days=1))
-        different_subject = example_event("event-3", subject_id="calendar-1")
+        older = example_event(
+            sample_id("event-2"), occurred=BASELINE - timedelta(days=1)
+        )
+        different_subject = example_event(
+            sample_id("event-3"), subject_id=sample_id("calendar-1")
+        )
         for event in (older, different_subject, target):
             journal.append(event)
         assert journal.list(
-            subject_id="activity-1", since=BASELINE, before=HISTORY_END
+            subject_id=sample_id("activity-1"),
+            since=BASELINE,
+            before=HISTORY_END,
         ) == [target]
 
     def test_dst_overlap_round_trip_and_retry(
@@ -294,11 +312,12 @@ class EventJournalContract:
         zone = ZoneInfo("America/New_York")
         since = datetime(2026, 11, 1, 1, 45, tzinfo=zone, fold=0)
         before = datetime(2026, 11, 1, 1, 15, tzinfo=zone, fold=1)
-        start = example_event("event-1", occurred=since)
+        start = example_event(sample_id("event-1"), occurred=since)
         inside = example_event(
-            "event-2", occurred=datetime(2026, 11, 1, 1, 0, tzinfo=zone, fold=1)
+            sample_id("event-2"),
+            occurred=datetime(2026, 11, 1, 1, 0, tzinfo=zone, fold=1),
         )
-        end = example_event("event-3", occurred=before)
+        end = example_event(sample_id("event-3"), occurred=before)
         for event in (end, inside, start):
             journal.append(event)
         assert journal.list(since=since, before=before) == [start, inside]
@@ -314,7 +333,7 @@ class EventJournalContract:
     def test_event_type_filter(self, journal: EventJournal) -> None:
         """R-BICEP: Right."""
         observation = example_event()
-        completion = example_event("event-2").model_copy(
+        completion = example_event(sample_id("event-2")).model_copy(
             update={"event_type": EventType.COMPLETION}
         )
         journal.append(observation)
@@ -328,7 +347,7 @@ class EventJournalContract:
     def test_event_pressure_filter(self, journal: EventJournal) -> None:
         """R-BICEP: Right."""
         pending = example_event()
-        resolved = example_event("event-2").model_copy(
+        resolved = example_event(sample_id("event-2")).model_copy(
             update={"event_pressure": EventPressure.RESOLVED}
         )
         journal.append(pending)
@@ -342,20 +361,24 @@ class EventJournalContract:
     def test_combined_filters(self, journal: EventJournal) -> None:
         """R-BICEP: Right."""
         target = example_event()
-        other_type = example_event("event-2").model_copy(
+        other_type = example_event(sample_id("event-2")).model_copy(
             update={"event_type": EventType.COMPLETION}
         )
-        other_pressure = example_event("event-3").model_copy(
+        other_pressure = example_event(sample_id("event-3")).model_copy(
             update={"event_pressure": EventPressure.RESOLVED}
         )
-        other_subject = example_event("event-4", subject_id="calendar-1")
-        older = example_event("event-5", occurred=BASELINE - timedelta(days=1))
+        other_subject = example_event(
+            sample_id("event-4"), subject_id=sample_id("calendar-1")
+        )
+        older = example_event(
+            sample_id("event-5"), occurred=BASELINE - timedelta(days=1)
+        )
         for event in (target, other_type, other_pressure, other_subject, older):
             journal.append(event)
         assert journal.list(
             since=BASELINE,
             before=HISTORY_END,
-            subject_id="activity-1",
+            subject_id=sample_id("activity-1"),
             event_type=EventType.OBSERVATION,
             event_pressure=EventPressure.PENDING,
         ) == [target]

@@ -5,17 +5,24 @@ from enum import StrEnum
 
 import structlog
 from pydantic import (
-    BaseModel,
     ConfigDict,
     Field,
     model_validator,
 )
 
+from alder.domain.identifier import IdentifierNamespace
 from alder.domain.shared import (
-    Identifier,
+    ActorIdentifier,
+    EventIdentifier,
+    HouseholdIdentifier,
+    IdentifiedModel,
+    MemberIdentifier,
     Name,
+    OccurrenceIdentifier,
     OptionalIdentifier,
     OptionalMarkdown,
+    SpaceIdentifier,
+    SubjectIdentifier,
     UtcDatetime,
 )
 
@@ -61,7 +68,7 @@ class EventPressure(StrEnum):
     NEUTRAL = "neutral"
 
 
-class Event(BaseModel):
+class Event(IdentifiedModel):
     """An event.
 
     Within the household, events may introduce,
@@ -88,31 +95,33 @@ class Event(BaseModel):
         occurrence_id: The occurrence to which this event belongs, if any.
         created: When the event was created, in UTC.
         duration: The duration of the event, if known.
-        created_by: The user who created the event.
+        created_by: The member or recognised system actor who created the event.
         member_id: The member associated with the event.
         occurred: When the event occurred, in UTC, if known.
         schema_version: The version of the recorded event representation.
 
     """
 
+    _identifier_namespace = IdentifierNamespace.EVENT
+
     model_config = ConfigDict(
         validate_default=True,
         frozen=True,
     )
 
-    event_id: Identifier
+    event_id: EventIdentifier
     event_type: EventType
     event_pressure: EventPressure
 
     name: Name
     description: OptionalMarkdown = None
 
-    household_id: Identifier = Field(min_length=1)
-    space_id: OptionalIdentifier = None
+    household_id: HouseholdIdentifier
+    space_id: OptionalIdentifier[SpaceIdentifier] = None
 
-    subject_id: OptionalIdentifier = None
-    linked_event_id: OptionalIdentifier = None
-    occurrence_id: OptionalIdentifier = None
+    subject_id: OptionalIdentifier[SubjectIdentifier] = None
+    linked_event_id: OptionalIdentifier[EventIdentifier] = None
+    occurrence_id: OptionalIdentifier[OccurrenceIdentifier] = None
 
     created: UtcDatetime = Field(default_factory=lambda: datetime.now(UTC))
     duration: timedelta | None = Field(
@@ -120,8 +129,8 @@ class Event(BaseModel):
         gt=timedelta(0),
     )
 
-    created_by: Identifier = Field(min_length=1)
-    member_id: OptionalIdentifier = None
+    created_by: ActorIdentifier
+    member_id: OptionalIdentifier[MemberIdentifier] = None
 
     occurred: UtcDatetime | None = Field(default=None)
 

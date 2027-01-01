@@ -8,18 +8,19 @@ from freezegun import freeze_time
 from pydantic import ValidationError
 
 from alder.domain.event import Event, EventPressure, EventType
+from tests.identifiers import sample_id
 
 
 @pytest.fixture
 def event() -> dict:
     """Return a min-spec event dict."""
     return {
-        "event_id": "event-1",
+        "event_id": sample_id("event-1"),
         "event_type": EventType.SYSTEM,
         "event_pressure": EventPressure.NEUTRAL,
         "name": "Test Event",
-        "household_id": "household-1",
-        "created_by": "system-1",
+        "household_id": sample_id("household-1"),
+        "created_by": "system-fixtures",
     }
 
 
@@ -30,12 +31,12 @@ class TestEvent:
     def test_event_min_spec(self, event: dict) -> None:
         """R-BICEP: Right."""
         e = Event(**event)
-        assert e.event_id == "event-1"
+        assert e.event_id == sample_id("event-1")
         assert e.event_type == EventType.SYSTEM
         assert e.event_pressure == EventPressure.NEUTRAL
         assert e.name == "Test Event"
-        assert e.household_id == "household-1"
-        assert e.created_by == "system-1"
+        assert e.household_id == sample_id("household-1")
+        assert e.created_by == "system-fixtures"
 
     @pytest.mark.parametrize(
         ("event_type", "event_pressure"),
@@ -109,7 +110,7 @@ class TestEvent:
         event["event_type"] = event_type
         event["event_pressure"] = event_pressure
         if event_type == EventType.CORRECTION:
-            event["linked_event_id"] = "linked-event-1"
+            event["linked_event_id"] = sample_id("event-1-linked")
         e = Event(**event)
         assert e.event_type == event_type
         assert e.event_pressure == event_pressure
@@ -194,27 +195,27 @@ class TestEvent:
         [
             pytest.param(
                 {
-                    "space_id": "space-1",
-                    "subject_id": "subject-1",
-                    "linked_event_id": "linked-event-1",
-                    "occurrence_id": "occurrence-1",
-                    "member_id": "member-1",
+                    "space_id": sample_id("space-1"),
+                    "subject_id": sample_id("activity-1"),
+                    "linked_event_id": sample_id("event-1-linked"),
+                    "occurrence_id": sample_id("occurrence-1"),
+                    "member_id": sample_id("member-1"),
                 },
                 {
-                    "space_id": "space-1",
-                    "subject_id": "subject-1",
-                    "linked_event_id": "linked-event-1",
-                    "occurrence_id": "occurrence-1",
-                    "member_id": "member-1",
+                    "space_id": sample_id("space-1"),
+                    "subject_id": sample_id("activity-1"),
+                    "linked_event_id": sample_id("event-1-linked"),
+                    "occurrence_id": sample_id("occurrence-1"),
+                    "member_id": sample_id("member-1"),
                 },
                 id="all optional fields provided",
             ),
             pytest.param(
                 {
-                    "space_id": "space-65jx7i",
+                    "space_id": sample_id("space-65jx7i"),
                 },
                 {
-                    "space_id": "space-65jx7i",
+                    "space_id": sample_id("space-65jx7i"),
                     "subject_id": None,
                     "linked_event_id": None,
                     "occurrence_id": None,
@@ -224,11 +225,11 @@ class TestEvent:
             ),
             pytest.param(
                 {
-                    "subject_id": "subject-65jx7i",
+                    "subject_id": sample_id("activity-65jx7i"),
                 },
                 {
                     "space_id": None,
-                    "subject_id": "subject-65jx7i",
+                    "subject_id": sample_id("activity-65jx7i"),
                     "linked_event_id": None,
                     "occurrence_id": None,
                     "member_id": None,
@@ -237,13 +238,13 @@ class TestEvent:
             ),
             pytest.param(
                 {
-                    "linked_event_id": "linked-event-65jx7i",
-                    "subject_id": "subject-x63n7",
+                    "linked_event_id": sample_id("event-65jx7i-linked"),
+                    "subject_id": sample_id("activity-x63n7"),
                 },
                 {
                     "space_id": None,
-                    "subject_id": "subject-x63n7",
-                    "linked_event_id": "linked-event-65jx7i",
+                    "subject_id": sample_id("activity-x63n7"),
+                    "linked_event_id": sample_id("event-65jx7i-linked"),
                     "occurrence_id": None,
                     "member_id": None,
                 },

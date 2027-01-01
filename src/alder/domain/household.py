@@ -5,19 +5,24 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import structlog
 from pydantic import (
-    BaseModel,
     ConfigDict,
     Field,
     ValidationInfo,
     field_validator,
 )
 
-from alder.domain.shared import Identifier, Name
+from alder.domain.identifier import IdentifierNamespace
+from alder.domain.shared import (
+    HouseholdIdentifier,
+    IdentifiedModel,
+    Name,
+    SpaceIdentifier,
+)
 
 log = structlog.get_logger(__name__)
 
 
-class Household(BaseModel):
+class Household(IdentifiedModel):
     """A household model.
 
     A "household" is one person living alone
@@ -45,7 +50,9 @@ class Household(BaseModel):
 
     """
 
-    household_id: Identifier = Field(frozen=True)
+    _identifier_namespace = IdentifierNamespace.HOUSEHOLD
+
+    household_id: HouseholdIdentifier = Field(frozen=True)
     name: Name
     timezone: Optional[str] = None
 
@@ -88,7 +95,7 @@ class Household(BaseModel):
     )
 
 
-class Space(BaseModel):
+class Space(IdentifiedModel):
     """A named area belonging to a household.
 
     Space relationships to activities are modeled separately so an activity
@@ -101,8 +108,10 @@ class Space(BaseModel):
 
     """
 
-    space_id: Identifier = Field(frozen=True)
-    household_id: Identifier = Field(frozen=True)
+    _identifier_namespace = IdentifierNamespace.SPACE
+
+    space_id: SpaceIdentifier = Field(frozen=True)
+    household_id: HouseholdIdentifier = Field(frozen=True)
     display_name: Name
 
     model_config = ConfigDict(
