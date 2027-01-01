@@ -1,6 +1,6 @@
 """Map independently addressable domain objects to documents."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic import BaseModel, ValidationError
 
@@ -8,7 +8,8 @@ from alder.domain.activity import Activity
 from alder.domain.event import Event
 from alder.domain.household import Household, Space
 from alder.domain.membership import Member
-from alder.persistence.document import DOCUMENT_ADAPTER, Document
+from alder.persistence.document import DOCUMENT_ADAPTER, Document, JsonObject
+from alder.persistence.query import timestamp_key
 
 SCHEMA_VERSION = 1
 
@@ -61,6 +62,9 @@ class DocumentMapper[ModelT: BaseModel]:
                 document_id, f"expected an identifier in {self.document_type}"
             )
 
+    def _serialise(self, model: ModelT) -> JsonObject:
+        return model.model_dump(mode="json")
+
     def to_document(
         self, model: ModelT, revision: str | None = None
     ) -> Document:
@@ -87,8 +91,8 @@ class DocumentMapper[ModelT: BaseModel]:
                 str(document_id), "invalid domain fields"
             ) from error
 
-        fields = validated.model_dump(mode="json")
-        document_id = fields.pop(self.id_field)
+        fields = self._serialise(validated)
+        document_id = str(fields.pop(self.id_field))
         try:
             document = DOCUMENT_ADAPTER.validate_python(
                 {
@@ -158,6 +162,12 @@ ACTIVITY_MAPPER = DocumentMapper(Activity, "activity", "activity_id")
 class EventMapper(DocumentMapper[Event]):
     """Map an immutable event, including its recorded schema version."""
 
+    def _serialise(self, model: Event) -> JsonObject:
+        return {
+            **super()._serialise(model),
+            "effective_at": timestamp_key(model.effective),
+        }
+
     def from_document(self, document: Document) -> Event:
         """Reconstruct an event with its original creation timestamp.
 
@@ -169,12 +179,18 @@ class EventMapper(DocumentMapper[Event]):
 
         Raises:
             DocumentMappingError: If the stored event is invalid
-                or its creation timestamp is absent.
+                or its creation or effective timestamp is invalid.
 
         """
         if "created" not in document.data:
             raise DocumentMappingError(document.document_id, "missing created")
-        event = super().from_document(document)
+        fields = document.data.copy()
+        effective_at = fields.pop("effective_at", None)
+        event = super().from_document(replace(document, data=fields))
+        if effective_at != timestamp_key(event.effective):
+            raise DocumentMappingError(
+                document.document_id, "invalid effective timestamp"
+            )
         return event.model_copy(update={"schema_version": SCHEMA_VERSION})
 
 
