@@ -42,9 +42,7 @@ The recommended approach is to:
 4. Provide the database connection information
 and application credentials to the deployment configuration.
 
-
-These will be considered a pre-requisite deployment step
-that must be completed before a deploy the web and scheduler runtimes.
+These steps are a prerequisite to a deploy the web and scheduler runtimes.
 
 Database connection lifecycling, readiness checks
 and use application credentials with database member privileges.
