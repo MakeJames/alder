@@ -10,16 +10,20 @@ and validation rules before application requests can be served.
 
 ## Decision
 
-Provision one database per Alder deployment.
+Infrastructure manages the CouchDB service,
+provisions one database per Alder deployment
+and configures database membership and credentials.
 
-An administrative process creates the database,
-configures database membership
-and installs version-controlled indexes and validation rules.
-Provisioning is repeatable and preserves existing documents.
+Alder defines the version-controlled indexes and validation rules
+required by its document schema.
+An explicit administrative deployment step installs those definitions
+in the provisioned database.
+Schema installation is repeatable and preserves existing documents.
 
-The web and scheduler runtimes use application credentials
-with database member privileges.
-Administrative credentials belong to the provisioning process.
+The web and scheduler runtimes connect to the provisioned database,
+check readiness
+and use application credentials with database member privileges.
+Administrative credentials belong to the deployment process.
 
 Database validation prevents application credentials
 from replacing or deleting recorded events.
@@ -30,11 +34,11 @@ The application controls access to household records.
 
 ## Consequences
 
-Database changes can be reviewed and deployed separately
-from application releases.
-Application credentials permit normal document operations
-within the provisioned database.
+Infrastructure provisioning and schema installation
+have separate lifecycles from the web and scheduler runtimes.
+The runtime reports unavailable or inaccessible databases
+as readiness failures.
 
-Integration tests provision a disposable CouchDB instance
-using the same configuration.
+The integration test harness provisions a disposable CouchDB database
+and installs the same schema definitions used in deployments.
 The CI integration job runs independently of the unit tests.
