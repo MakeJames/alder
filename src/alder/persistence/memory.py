@@ -4,7 +4,10 @@ from collections.abc import Iterable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import replace
 from threading import Lock
+from time import perf_counter
 from uuid import uuid4
+
+import structlog
 
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
@@ -13,6 +16,13 @@ from alder.persistence.errors import (
     DocumentNotFoundError,
 )
 from alder.persistence.query import TimestampRange, timestamp_key
+
+log = structlog.get_logger(__name__)
+
+
+def _elapsed_ms(started: float) -> float:
+    """Return the elapsed time in milliseconds."""
+    return round((perf_counter() - started) * 1000, 3)
 
 
 class InMemoryDocumentClient(DocumentClient):
@@ -34,10 +44,24 @@ class InMemoryDocumentClient(DocumentClient):
                 or a seed document supplies a revision.
 
         """
+        started = perf_counter()
         self._documents: dict[str, Document] = {}
         self._lock = Lock()
-        for document in documents:
-            self.put(document)
+        try:
+            for document in documents:
+                self._put(document)
+        except DocumentConflictError:
+            log.warning(
+                "Document client initialisation rejected",
+                outcome="conflict",
+                duration_ms=_elapsed_ms(started),
+            )
+            raise
+        log.info(
+            "Document client initialised",
+            seed_count=len(self._documents),
+            duration_ms=_elapsed_ms(started),
+        )
 
     def check(self, document_id: str) -> bool:
         """Check whether a document exists.
@@ -49,8 +73,23 @@ class InMemoryDocumentClient(DocumentClient):
             True if the document exists, False if absent.
 
         """
+        started = perf_counter()
         with self._lock:
-            return document_id in self._documents
+            found = document_id in self._documents
+        log.debug(
+            "Document operation",
+            operation="check",
+            outcome="found" if found else "not_found",
+            duration_ms=_elapsed_ms(started),
+        )
+        return found
+
+    def _get(self, document_id: str) -> Document:
+        with self._lock:
+            try:
+                return deepcopy(self._documents[document_id])
+            except KeyError as error:
+                raise DocumentNotFoundError(document_id) from error
 
     def get(self, document_id: str) -> Document:
         """Retrieve a document by identifier.
@@ -65,11 +104,24 @@ class InMemoryDocumentClient(DocumentClient):
             DocumentNotFoundError: If the document is absent.
 
         """
-        with self._lock:
-            try:
-                return deepcopy(self._documents[document_id])
-            except KeyError as error:
-                raise DocumentNotFoundError(document_id) from error
+        started = perf_counter()
+        try:
+            document = self._get(document_id)
+        except DocumentNotFoundError:
+            log.debug(
+                "Document operation",
+                operation="get",
+                outcome="not_found",
+                duration_ms=_elapsed_ms(started),
+            )
+            raise
+        log.debug(
+            "Document operation",
+            operation="get",
+            outcome="found",
+            duration_ms=_elapsed_ms(started),
+        )
+        return document
 
     def fetch(self, document_ids: Sequence[str]) -> list[Document]:
         """Retrieve documents in request order.
@@ -84,7 +136,26 @@ class InMemoryDocumentClient(DocumentClient):
             DocumentNotFoundError: For the first absent identifier.
 
         """
-        return [self.get(document_id) for document_id in document_ids]
+        started = perf_counter()
+        try:
+            documents = [self._get(document_id) for document_id in document_ids]
+        except DocumentNotFoundError:
+            log.debug(
+                "Document operation",
+                operation="fetch",
+                outcome="not_found",
+                requested_count=len(document_ids),
+                duration_ms=_elapsed_ms(started),
+            )
+            raise
+        log.debug(
+            "Document operation",
+            operation="fetch",
+            outcome="success",
+            result_count=len(documents),
+            duration_ms=_elapsed_ms(started),
+        )
+        return documents
 
     def query(
         self,
@@ -106,15 +177,22 @@ class InMemoryDocumentClient(DocumentClient):
                 dotted path or field beginning with '$'.
 
         """
+        started = perf_counter()
         if not match or any(
             not key or "." in key or key.startswith("$") for key in match
         ):
+            log.debug(
+                "Document operation",
+                operation="query",
+                outcome="invalid",
+                duration_ms=_elapsed_ms(started),
+            )
             raise ValueError("Expected one or more plain top-level fields")
 
         lower = timestamp_key(interval.since) if interval is not None else ""
         upper = timestamp_key(interval.before) if interval is not None else ""
         with self._lock:
-            return [
+            documents = [
                 deepcopy(document)
                 for document in self._documents.values()
                 if all(
@@ -131,6 +209,16 @@ class InMemoryDocumentClient(DocumentClient):
                     )
                 )
             ]
+        log.debug(
+            "Document operation",
+            operation="query",
+            outcome="success",
+            result_count=len(documents),
+            filter_count=len(match),
+            bounded=interval is not None,
+            duration_ms=_elapsed_ms(started),
+        )
+        return documents
 
     def put(self, document: Document) -> Document:
         """Create or replace a document atomically.
@@ -147,6 +235,30 @@ class InMemoryDocumentClient(DocumentClient):
                 or replacing an absent document or a stale revision.
 
         """
+        started = perf_counter()
+        action = "create" if document.revision is None else "replace"
+        try:
+            stored = self._put(document)
+        except DocumentConflictError:
+            # The caller determines whether a conflict is an expected retry.
+            log.debug(
+                "Document operation",
+                operation="put",
+                action=action,
+                outcome="conflict",
+                duration_ms=_elapsed_ms(started),
+            )
+            raise
+        log.info(
+            "Document operation",
+            operation="put",
+            action=action,
+            outcome="success",
+            duration_ms=_elapsed_ms(started),
+        )
+        return stored
+
+    def _put(self, document: Document) -> Document:
         with self._lock:
             current = self._documents.get(document.document_id)
             if current is None:
