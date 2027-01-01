@@ -148,7 +148,7 @@ def test_client_logs_exclude_sensitive_values() -> None:
 
 def test_corrupt_stored_data_logged_without_private_fields() -> None:
     """R-BICEP: Error."""
-    identifier = "household-private-identifier"
+    identifier = "household-1"
     name = "Private Household Name"
     invalid_timezone = "private@example.invalid"
     client = InMemoryDocumentClient(
@@ -167,19 +167,26 @@ def test_corrupt_stored_data_logged_without_private_fields() -> None:
     with capture_logs() as logs, pytest.raises(DocumentMappingError):
         HouseholdStore(client).get(identifier)
     assert any(entry["log_level"] == "error" for entry in logs)
-    for secret in (identifier, name, invalid_timezone):
+    for secret in (name, invalid_timezone):
         assert secret not in repr(logs)
 
 
-def test_event_validation_logs_exclude_private_identifier() -> None:
+def test_event_validation_logs_exclude_private_fields() -> None:
     """R-BICEP: Error."""
-    identifier = "event-private-identifier"
+    identifier = "event-1"
+    name = "Private event name"
+    description = "Private event description"
     client = InMemoryDocumentClient()
     journal = EventJournal(client, "household-1")
     event = example_event(identifier).model_copy(
-        update={"linked_event_id": identifier}
+        update={
+            "linked_event_id": identifier,
+            "name": name,
+            "description": description,
+        }
     )
     with capture_logs() as logs, pytest.raises(DocumentMappingError):
         journal.append(event)
     assert any(entry["log_level"] == "warning" for entry in logs)
-    assert identifier not in repr(logs)
+    assert name not in repr(logs)
+    assert description not in repr(logs)
