@@ -8,28 +8,34 @@ assignees: ''
 
 ### Description
 
-A clear and concise description of the bug.
+<!-- Describe the bug and its impact. -->
 
-### Steps to Reproduce
+### Steps to reproduce
 
-1. Go to '...'
-2. Click on '...'
-3. See the error.
+<!-- Include the commands, actions, inputs or conditions needed to reproduce the bug. -->
 
-### Expected Behavior
+1.
+2.
 
-Explain what you expected to happen.
+### Expected behaviour
 
-### Screenshots
+<!-- Describe what should happen. -->
 
-Add screenshots if applicable.
+### Actual behaviour
+
+<!-- Describe what happens instead, including error messages where relevant. -->
+
+### Screenshots and logs
+
+<!-- Add relevant screenshots or log excerpts. Remove credentials and personal data. -->
 
 ### Environment
 
 - OS: e.g., Windows, macOS, Linux
-- Browser: e.g., Chrome, Firefox
-- Alder Version:
+- Browser (if applicable):
+- Runtime (web, scheduler or CLI):
+- Alder version:
 
-### Additional Context
+### Additional context
 
-Add any other context about the problem here.
+<!-- Add any related issues or other relevant context. -->
