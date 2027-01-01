@@ -18,6 +18,7 @@ from alder.persistence.stores import (
     MemberStore,
     SpaceStore,
 )
+from tests.persistence.journal_contract import EventJournalContract
 
 
 def _household(client: DocumentClient, identifier: str = "household-1") -> str:
@@ -27,7 +28,7 @@ def _household(client: DocumentClient, identifier: str = "household-1") -> str:
     return identifier
 
 
-class DomainStoreContract:
+class DomainStoreContract(EventJournalContract):
     """Run domain store tests using a fresh client fixture."""
 
     def test_household_round_trip(self, client: DocumentClient) -> None:
