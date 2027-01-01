@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from alder.domain.event import EventType
+from alder.domain.event import EventPressure, EventType
 from alder.domain.household import Household
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
@@ -17,8 +17,14 @@ from alder.persistence.errors import (
 from alder.persistence.journal import EventJournal
 from alder.persistence.mapping import EVENT_MAPPER, DocumentMappingError
 from alder.persistence.memory import InMemoryDocumentClient
+from alder.persistence.query import TimestampRange
 from alder.persistence.stores import HouseholdStore
-from tests.persistence.journal_contract import BASELINE, example_event
+from tests.persistence.journal_contract import (
+    BASELINE,
+    HISTORY_END,
+    HISTORY_START,
+    example_event,
+)
 
 
 @pytest.fixture
@@ -50,20 +56,18 @@ def test_invalid_event_is_not_written(
     journal = EventJournal(client, "household-1")
     with pytest.raises(DocumentMappingError):
         journal.append(example_event().model_copy(update=change))
-    assert journal.list() == []
+    assert journal.list(since=HISTORY_START, before=HISTORY_END) == []
 
 
 @pytest.mark.parametrize(
     ("since", "before"),
     [
-        (datetime(2027, 1, 1), None),
-        (None, datetime(2027, 1, 1)),
+        (datetime(2027, 1, 1), HISTORY_END),
+        (HISTORY_START, datetime(2027, 1, 1)),
         (BASELINE, BASELINE - timedelta(seconds=1)),
     ],
 )
-def test_invalid_time_bounds(
-    since: datetime | None, before: datetime | None
-) -> None:
+def test_invalid_time_bounds(since: datetime, before: datetime) -> None:
     """R-BICEP: Boundary."""
     client = Mock(spec=DocumentClient)
     journal = EventJournal(client, "household-1")
@@ -79,13 +83,25 @@ def test_query_scope() -> None:
     client = Mock(spec=DocumentClient)
     client.query.return_value = []
     journal = EventJournal(client, "household-1")
-    assert journal.list(subject_id="calendar-1") == []
+    assert (
+        journal.list(
+            since=HISTORY_START,
+            before=HISTORY_END,
+            subject_id="calendar-1",
+            event_type=EventType.COMPLETION,
+            event_pressure=EventPressure.RESOLVED,
+        )
+        == []
+    )
     client.query.assert_called_once_with(
         {
             "type": "event",
             "household_id": "household-1",
             "subject_id": "calendar-1",
-        }
+            "event_type": "completion",
+            "event_pressure": "resolved",
+        },
+        interval=TimestampRange("effective_at", HISTORY_START, HISTORY_END),
     )
 
 
@@ -133,7 +149,7 @@ def test_concurrent_matching_retry(client: InMemoryDocumentClient) -> None:
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(journal.append, [event, event]))
     assert results == [event, event]
-    assert journal.list() == [event]
+    assert journal.list(since=HISTORY_START, before=HISTORY_END) == [event]
 
 
 def test_concurrent_conflicting_retry(client: InMemoryDocumentClient) -> None:
@@ -156,7 +172,7 @@ def test_concurrent_conflicting_retry(client: InMemoryDocumentClient) -> None:
     assert len(winners) == 1
     assert len(errors) == 1
     assert isinstance(errors[0], DocumentConflictError)
-    assert journal.list() == winners
+    assert journal.list(since=HISTORY_START, before=HISTORY_END) == winners
 
 
 def test_conflict_without_existing_event(
@@ -182,4 +198,31 @@ def test_query_transport_failure() -> None:
     provider = Mock(spec=DocumentClient)
     provider.query.side_effect = DocumentTransportError("Unavailable")
     with pytest.raises(DocumentTransportError):
-        EventJournal(provider, "household-1").list()
+        EventJournal(provider, "household-1").list(
+            since=HISTORY_START, before=HISTORY_END
+        )
+
+
+def test_only_selected_documents_are_hydrated(
+    client: InMemoryDocumentClient,
+) -> None:
+    """R-BICEP: Cross-check."""
+    target = example_event()
+    journal = EventJournal(client, "household-1")
+    journal.append(target)
+    old = example_event("event-old", occurred=BASELINE - timedelta(days=2))
+    # The event lies outside the requested interval.
+    # Its invalid domain name would fail mapping if the journal hydrated it.
+    corrupt = EVENT_MAPPER.to_document(old)
+    corrupt.data["name"] = ""
+    client.put(corrupt)
+    recorded = Mock(spec=DocumentClient, wraps=client)
+    assert EventJournal(recorded, "household-1").list(
+        since=BASELINE, before=HISTORY_END
+    ) == [target]
+    recorded.query.assert_called_once_with(
+        {"type": "event", "household_id": "household-1"},
+        interval=TimestampRange("effective_at", BASELINE, HISTORY_END),
+    )
+    recorded.get.assert_not_called()
+    recorded.fetch.assert_not_called()

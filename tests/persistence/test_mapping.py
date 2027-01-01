@@ -246,6 +246,7 @@ def test_event_round_trip() -> None:
         "created_by": "member-1",
         "member_id": None,
         "occurred": None,
+        "effective_at": "2027-01-01T10:30:00.000000Z",
     }
     assert EVENT_MAPPER.from_document(document) == event
 
@@ -293,3 +294,36 @@ def test_event_mapper_reads_offset_timestamp() -> None:
     document = EVENT_MAPPER.to_document(event)
     document.data["created"] = "2026-11-01T01:30:00-05:00"
     assert EVENT_MAPPER.from_document(document) == event
+
+
+@pytest.mark.parametrize(
+    "effective_at",
+    [None, "2027-01-01T10:30:00Z", "2027-01-01T10:30:00.000001Z", 42],
+)
+def test_event_mapper_rejects_invalid_effective_at(
+    effective_at: JsonValue,
+) -> None:
+    """R-BICEP: Error."""
+    document = EVENT_MAPPER.to_document(example_event())
+    document.data["effective_at"] = effective_at
+    with pytest.raises(
+        DocumentMappingError, match="invalid effective timestamp"
+    ):
+        EVENT_MAPPER.from_document(document)
+
+
+def test_event_mapper_requires_effective_at() -> None:
+    """R-BICEP: Error."""
+    document = EVENT_MAPPER.to_document(example_event())
+    del document.data["effective_at"]
+    with pytest.raises(
+        DocumentMappingError, match="invalid effective timestamp"
+    ):
+        EVENT_MAPPER.from_document(document)
+
+
+def test_event_effective_at_uses_occurrence() -> None:
+    """R-BICEP: Right."""
+    occurred = datetime.fromisoformat("2026-12-31T23:59:59.999999+01:00")
+    document = EVENT_MAPPER.to_document(example_event(occurred=occurred))
+    assert document.data["effective_at"] == "2026-12-31T22:59:59.999999Z"

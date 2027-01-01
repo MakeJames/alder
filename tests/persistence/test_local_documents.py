@@ -1,5 +1,7 @@
 """Test local domain fixture hydration."""
 
+from datetime import timedelta
+
 from alder.domain.activity import Activity
 from alder.domain.event import Event
 from alder.persistence.journal import EventJournal
@@ -76,7 +78,14 @@ def test_hydrate_event_fixtures() -> None:
             (event for event in events if event.household_id == identifier),
             key=lambda event: (event.effective, event.event_id),
         )
-        assert journal.list() == expected
+        assert (
+            journal.list(
+                since=min(event.effective for event in events),
+                before=max(event.effective for event in events)
+                + timedelta(microseconds=1),
+            )
+            == expected
+        )
         for event in expected:
             assert journal.append(event) == event
 
