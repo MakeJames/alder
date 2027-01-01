@@ -40,21 +40,19 @@ The recommended approach is to:
 2. Create a database user account for the web runtime.
 3. Create a database user account for the scheduler runtime.
 4. Provide the database connection information
-and application credentials to the deployment configuration.
+   and application credentials to the deployment configuration.
+5. Install or upgrade the index and validation definitions
+   using deployment-only administrative credentials.
 
-These steps are a prerequisite to a deploy the web and scheduler runtimes.
+Complete these steps before deploying the web and scheduler runtimes.
 
-Database Administrative privileges **must**
+Database administrative privileges **must**
 be restricted to the deployment process.
 Application runtime database credentials
-must be scoped to the provisioned database and
-must only have database member privileges.
+must be scoped to the provisioned database
+and have only database member privileges.
 
-The application manages database connection lifecycles and readiness checks
-and uses application credentials with database member privileges.
-
-Administrative access credentials only belong to the deployment process.
-They are not used by the web or scheduler runtimes.
+The application manages database connection lifecycles and readiness checks.
 
 ## Consequences
 
