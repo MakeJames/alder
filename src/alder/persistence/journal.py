@@ -1,5 +1,6 @@
 """Append-only storage for household events."""
 
+import builtins
 from datetime import datetime
 
 from alder.domain.event import Event, EventPressure, EventType
@@ -102,7 +103,7 @@ class EventJournal:
         subject_id: str | None = None,
         event_type: EventType | None = None,
         event_pressure: EventPressure | None = None,
-    ) -> list[Event]:
+    ) -> builtins.list[Event]:
         """Retrieve events in effective time order.
 
         Effective time is the occurrence timestamp when present,

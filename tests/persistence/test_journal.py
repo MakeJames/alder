@@ -2,11 +2,12 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from typing import get_type_hints
 from unittest.mock import Mock
 
 import pytest
 
-from alder.domain.event import EventPressure, EventType
+from alder.domain.event import Event, EventPressure, EventType
 from alder.domain.household import Household
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
@@ -226,3 +227,8 @@ def test_only_selected_documents_are_hydrated(
     )
     recorded.get.assert_not_called()
     recorded.fetch.assert_not_called()
+
+
+def test_journal_list_return_annotation() -> None:
+    """R-BICEP: Right."""
+    assert get_type_hints(EventJournal.list)["return"] == list[Event]
