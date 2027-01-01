@@ -17,7 +17,7 @@ as a document with its namespaced identifier in the document envelope.
 The payload contains the document type,
 schema version
 and domain fields.
-Relationship identifiers remain top-level fields
+Relationship identifiers remain top-level fields of the payload
 where the application queries them.
 
 For example,
