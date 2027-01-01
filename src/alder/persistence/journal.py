@@ -3,6 +3,8 @@
 import builtins
 from datetime import datetime
 
+import structlog
+
 from alder.domain.event import Event, EventPressure, EventType
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
@@ -10,9 +12,11 @@ from alder.persistence.errors import (
     DocumentConflictError,
     DocumentNotFoundError,
 )
-from alder.persistence.mapping import EVENT_MAPPER
+from alder.persistence.mapping import EVENT_MAPPER, DocumentMappingError
 from alder.persistence.query import TimestampRange
 from alder.persistence.stores import HouseholdStore
+
+log = structlog.get_logger(__name__)
 
 
 class EventJournal:
@@ -36,8 +40,13 @@ class EventJournal:
 
     def _read(self, document: Document) -> Event:
         if document.data.get("household_id") != self._household_id:
+            log.warning("Event outside household scope", operation="read")
             raise DocumentNotFoundError(document.document_id)
-        return EVENT_MAPPER.from_document(document)
+        try:
+            return EVENT_MAPPER.from_document(document)
+        except DocumentMappingError:
+            log.error("Stored event invalid")
+            raise
 
     def append(self, event: Event) -> Event:
         """Record an event or return an identical event already recorded.
@@ -62,6 +71,7 @@ class EventJournal:
 
         """
         if event.household_id != self._household_id:
+            log.warning("Event outside household scope", operation="append")
             raise ValueError("The event belongs to another household")
         document = EVENT_MAPPER.to_document(event)
         HouseholdStore(self._client).get(self._household_id)
@@ -71,9 +81,12 @@ class EventJournal:
             try:
                 existing = self.get(event.event_id)
             except DocumentNotFoundError as error:
+                log.warning("Event write conflict")
                 raise conflict from error
             if existing != EVENT_MAPPER.from_document(document):
+                log.warning("Event write conflict")
                 raise
+            log.debug("Event already recorded")
             return existing
         return self._read(stored)
 

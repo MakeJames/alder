@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+import structlog
 from pydantic import BaseModel
 
 from alder.domain.activity import Activity
@@ -22,6 +23,8 @@ from alder.persistence.mapping import (
     DocumentMapper,
     DocumentMappingError,
 )
+
+log = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,10 +51,30 @@ class _ModelStore[ModelT: BaseModel]:
         self._mapper = mapper
 
     def _read(self, document: Document) -> Stored[ModelT]:
-        model = self._mapper.from_document(document)
-        if document.revision is None:
-            raise DocumentMappingError(document.document_id, "missing revision")
+        try:
+            model = self._mapper.from_document(document)
+            if document.revision is None:
+                raise DocumentMappingError(
+                    document.document_id, "missing revision"
+                )
+        except DocumentMappingError:
+            log.error(
+                "Stored document invalid",
+                document_type=self._mapper.document_type,
+            )
+            raise
         return Stored(model, document.revision)
+
+    def _write(self, document: Document) -> Stored[ModelT]:
+        try:
+            stored = self._client.put(document)
+        except DocumentConflictError:
+            log.warning(
+                "Document write conflict",
+                document_type=self._mapper.document_type,
+            )
+            raise
+        return self._read(stored)
 
     def get(self, document_id: str) -> Stored[ModelT]:
         """Retrieve a domain object by identifier.
@@ -105,9 +128,7 @@ class _ModelStore[ModelT: BaseModel]:
             DocumentTransportError: If communication with the provider fails.
 
         """
-        return self._read(
-            self._client.put(self._mapper.to_document(model, revision))
-        )
+        return self._write(self._mapper.to_document(model, revision))
 
 
 class HouseholdStore(_ModelStore[Household]):
@@ -150,6 +171,11 @@ class _HouseholdScopedStore[ModelT: Space | Activity](_ModelStore[ModelT]):
 
     def _check_scope(self, document: Document) -> None:
         if document.data.get("household_id") != self._household_id:
+            log.warning(
+                "Document outside household scope",
+                document_type=self._mapper.document_type,
+                operation="read",
+            )
             raise DocumentNotFoundError(document.document_id)
 
     def _read(self, document: Document) -> Stored[ModelT]:
@@ -179,16 +205,25 @@ class _HouseholdScopedStore[ModelT: Space | Activity](_ModelStore[ModelT]):
 
         """
         if model.household_id != self._household_id:
+            log.warning(
+                "Document outside household scope",
+                document_type=self._mapper.document_type,
+                operation="put",
+            )
             raise ValueError("The model belongs to another household")
         document = self._mapper.to_document(model, revision)
         if revision is not None:
             try:
                 current = self._client.get(document.document_id)
             except DocumentNotFoundError as error:
+                log.warning(
+                    "Document write conflict",
+                    document_type=self._mapper.document_type,
+                )
                 raise DocumentConflictError(document.document_id) from error
             self._read(current)
         self._check_references(model)
-        return self._read(self._client.put(document))
+        return self._write(document)
 
     def list(self) -> list[Stored[ModelT]]:
         """Retrieve this household's objects of the store's type.

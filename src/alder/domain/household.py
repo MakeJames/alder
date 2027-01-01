@@ -57,7 +57,6 @@ class Household(BaseModel):
         info: ValidationInfo,
     ) -> str | None:
         """Validate the timezone."""
-        household_id = info.data.get("household_id", "unknown")
         if value is None:
             return value
 
@@ -66,9 +65,7 @@ class Household(BaseModel):
         except (ZoneInfoNotFoundError, ValueError) as e:
             log.warning(
                 "Invalid timezone provided for household",
-                household_id=household_id,
-                timezone=value,
-                error=str(e),
+                household_id=info.data.get("household_id", "unknown"),
             )
             raise ValueError(f"Invalid timezone: {value}") from e
 
