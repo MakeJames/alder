@@ -21,6 +21,9 @@ Use UTC for comparisons,
 ordering,
 duration calculations and time-based queries.
 Compare datetime values after parsing stored timestamps.
+Encode indexed timestamp fields in fixed-width UTC ISO 8601 form,
+including six digits of fractional seconds,
+so database range comparisons follow chronological order.
 
 Convert between UTC and local time at application boundaries
 using the relevant household's IANA timezone.

@@ -22,11 +22,14 @@ a JSON payload and an optional opaque revision.
 | `check(id)` | Whether the document exists |
 | `get(id)` | Document with its current revision |
 | `fetch(ids)` | Documents in input order, including repeated identifiers |
-| `query(match)` | Documents matching all supplied fields |
+| `query(match, interval=None)` | Documents matching the supplied fields and timestamp interval |
 | `put(document)` | Stored document with its new revision |
 
 Queries match one or more plain, top-level fields
 against exact, case-sensitive string values.
+An optional timestamp interval restricts matches to a top-level UTC timestamp,
+inclusive at the start and exclusive at the end.
+Adapters apply the interval before returning documents.
 Results are unordered.
 An empty bulk request or a query with zero matches
 returns an empty list.
@@ -84,7 +87,7 @@ and connection lifecycle.
 
 ## Reconsideration
 
-Extend the interface when a store requires range queries,
-ordering or explicit pagination.
+Extend the interface when a store requires ordering
+or explicit pagination.
 Introduce asynchronous operations
 when a runtime requires them.
