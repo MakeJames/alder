@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from alder.domain.event import Event
+from alder.domain.shared import as_utc
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
 from alder.persistence.errors import (
@@ -123,11 +124,8 @@ class EventJournal:
             DocumentTransportError: If communication with the provider fails.
 
         """
-        if any(
-            bound is not None and bound.utcoffset() is None
-            for bound in (since, before)
-        ):
-            raise ValueError("Time bounds must include a timezone")
+        since = as_utc(since) if since is not None else None
+        before = as_utc(before) if before is not None else None
         if since is not None and before is not None and since > before:
             raise ValueError("Time range is reversed")
 

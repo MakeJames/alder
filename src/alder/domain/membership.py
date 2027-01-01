@@ -3,9 +3,9 @@
 from enum import StrEnum
 from typing import Optional
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from alder.domain.shared import Identifier, Name
+from alder.domain.shared import Identifier, Name, UtcDatetime
 
 
 class MembershipEvent(StrEnum):
@@ -51,7 +51,7 @@ class Membership(BaseModel):
         household_id: The household ID.
         member_id: The member ID.
         membership_event: The membership event.
-        event_date: The date of the membership event.
+        event_date: The timestamp of the membership event, in UTC.
 
     """
 
@@ -60,7 +60,7 @@ class Membership(BaseModel):
     member_id: Identifier
 
     membership_event: MembershipEvent
-    event_date: AwareDatetime
+    event_date: UtcDatetime
 
     model_config = ConfigDict(
         frozen=True,
