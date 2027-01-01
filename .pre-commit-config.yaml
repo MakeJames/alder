@@ -41,3 +41,4 @@ repos:
           --ignore-pattern='**/node_modules/**'
           --ignore-pattern='**/dist/**'
           --ignore-pattern='**/.venv/**'
+          --no-warn-ignored
