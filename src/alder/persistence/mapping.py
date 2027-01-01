@@ -48,7 +48,11 @@ class DocumentMapper[ModelT: BaseModel]:
     document_type: str
     id_field: str
 
-    def _check_identifier(self, document_id: str) -> None:
+    def _check_identifier(self, document_id: object) -> None:
+        if not isinstance(document_id, str):
+            raise DocumentMappingError(
+                repr(document_id), "expected a string identifier"
+            )
         prefix = f"{self.document_type}-"
         if not document_id.startswith(prefix) or len(document_id) == len(
             prefix
@@ -73,9 +77,18 @@ class DocumentMapper[ModelT: BaseModel]:
             DocumentMappingError: If the model cannot be mapped.
 
         """
-        fields = model.model_dump(mode="json")
-        document_id = fields.pop(self.id_field)
+        fields = model.model_dump(mode="python", warnings=False)
+        document_id = fields.get(self.id_field)
         self._check_identifier(document_id)
+        try:
+            validated = self.model_type.model_validate(fields, extra="forbid")
+        except ValidationError as error:
+            raise DocumentMappingError(
+                str(document_id), "invalid domain fields"
+            ) from error
+
+        fields = validated.model_dump(mode="json")
+        document_id = fields.pop(self.id_field)
         try:
             document = DOCUMENT_ADAPTER.validate_python(
                 {
@@ -93,7 +106,7 @@ class DocumentMapper[ModelT: BaseModel]:
             raise DocumentMappingError(
                 document_id, "invalid document envelope"
             ) from error
-        # Revalidate mutable model fields when crossing the store boundary.
+        # Check the stored representation, including its schema version.
         self.from_document(document)
         return document
 
