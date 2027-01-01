@@ -5,9 +5,6 @@ from unittest.mock import Mock, call
 
 import pytest
 
-from alder.domain.activity import Activity
-from alder.domain.calendar import CalendarEntry
-from alder.domain.household import Household, Space
 from alder.persistence.client import DocumentClient
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.presentation.hydration import hydrate_home
@@ -17,14 +14,12 @@ from alder.presentation.models import (
     HouseholdSummary,
     SpaceSummary,
 )
-from local_data import (
-    ACTIVITIES,
-    CALENDAR_ENTRIES,
-    DATE_BASE_LINE,
-    HOUSEHOLDS,
-    SPACES,
+from local_data import DATE_BASE_LINE
+from scripts.fixture_loader import (
+    domain_documents,
+    home_selections,
+    load_fixtures,
 )
-from scripts.fixture_loader import domain_documents, home_selections
 
 
 @pytest.fixture
@@ -38,19 +33,19 @@ def test_fixture_home_selection(
     client: DocumentClient, selection: HomeSelection
 ) -> None:
     """R-BICEP: Cross-check."""
+    fixtures = load_fixtures()
     households = {
-        household.household_id: household
-        for household in map(Household.model_validate, HOUSEHOLDS)
+        household.household_id: household for household in fixtures.households
     }
     expected_household = households[selection.household_id]
     activities = {
         activity.activity_id: activity
-        for activity in map(Activity.model_validate, ACTIVITIES)
+        for activity in fixtures.activities
         if activity.household_id == selection.household_id
     }
     spaces = {
         space.space_id: space
-        for space in map(Space.model_validate, SPACES)
+        for space in fixtures.spaces
         if space.household_id == selection.household_id
     }
 
@@ -97,14 +92,15 @@ def test_fixture_home_selection(
 @pytest.mark.parametrize("selection", home_selections())
 def test_fixture_context_references(selection: HomeSelection) -> None:
     """R-BICEP: Cross-check."""
+    fixtures = load_fixtures()
     calendar = {
         entry.calendar_id: entry
-        for entry in map(CalendarEntry.model_validate, CALENDAR_ENTRIES)
+        for entry in fixtures.calendar_entries
         if entry.household_id == selection.household_id
     }
     household = next(
         model
-        for model in map(Household.model_validate, HOUSEHOLDS)
+        for model in fixtures.households
         if model.household_id == selection.household_id
     )
     baseline = datetime.fromisoformat(DATE_BASE_LINE).astimezone(

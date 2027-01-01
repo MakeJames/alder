@@ -2,8 +2,6 @@
 
 from datetime import timedelta
 
-from alder.domain.activity import Activity
-from alder.domain.event import Event
 from alder.persistence.journal import EventJournal
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.persistence.stores import (
@@ -12,19 +10,26 @@ from alder.persistence.stores import (
     MemberStore,
     SpaceStore,
 )
-from local_data import ACTIVITIES, EVENTS, HOUSEHOLDS, MEMBERS, SPACES
-from scripts.fixture_loader import domain_documents, event_documents
+from scripts.fixture_loader import (
+    domain_documents,
+    event_documents,
+    load_fixtures,
+)
 
 
 def test_domain_fixture_documents() -> None:
     """R-BICEP: Cross-check."""
     documents = domain_documents()
-    expected = (
-        len(HOUSEHOLDS)
-        + len(MEMBERS)
-        + len(SPACES)
-        + len(ACTIVITIES)
-        + len(EVENTS)
+    fixtures = load_fixtures()
+    expected = sum(
+        len(records)
+        for records in (
+            fixtures.households,
+            fixtures.members,
+            fixtures.spaces,
+            fixtures.activities,
+            fixtures.events,
+        )
     )
     assert len(documents) == expected
     assert len({document.document_id for document in documents}) == expected
@@ -34,24 +39,22 @@ def test_domain_fixture_documents() -> None:
 def test_hydrate_domain_fixtures() -> None:
     """R-BICEP: Cross-check."""
     client = InMemoryDocumentClient(domain_documents())
-    expected_activities = [
-        Activity.model_validate(row, extra="forbid") for row in ACTIVITIES
-    ]
-    for household in HOUSEHOLDS:
-        identifier = household["household_id"]
+    fixtures = load_fixtures()
+    for household in fixtures.households:
+        identifier = household.household_id
         store = HouseholdStore(client)
-        assert store.get(identifier).model.name == household["name"]
+        assert store.get(identifier).model.name == household.name
 
         spaces = SpaceStore(client, identifier)
         assert {entry.model.space_id for entry in spaces.list()} == {
-            row["space_id"]
-            for row in SPACES
-            if row["household_id"] == identifier
+            row.space_id
+            for row in fixtures.spaces
+            if row.household_id == identifier
         }
         activities = ActivityStore(client, identifier)
         assert {entry.model.activity_id for entry in activities.list()} == {
             model.activity_id
-            for model in expected_activities
+            for model in fixtures.activities
             if model.household_id == identifier
         }
         for activity in activities.list():
@@ -63,16 +66,17 @@ def test_hydrate_domain_fixtures() -> None:
     members = MemberStore(client)
     assert [
         entry.model.member_id
-        for entry in members.fetch([row["member_id"] for row in MEMBERS])
-    ] == [row["member_id"] for row in MEMBERS]
+        for entry in members.fetch([row.member_id for row in fixtures.members])
+    ] == [row.member_id for row in fixtures.members]
 
 
 def test_hydrate_event_fixtures() -> None:
     """R-BICEP: Cross-check."""
     client = InMemoryDocumentClient(domain_documents())
-    events = [Event.model_validate(row, extra="forbid") for row in EVENTS]
-    for household in HOUSEHOLDS:
-        identifier = household["household_id"]
+    fixtures = load_fixtures()
+    events = fixtures.events
+    for household in fixtures.households:
+        identifier = household.household_id
         journal = EventJournal(client, identifier)
         expected = sorted(
             (event for event in events if event.household_id == identifier),
