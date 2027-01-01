@@ -11,7 +11,7 @@ from alder.persistence.stores import (
     SpaceStore,
 )
 from local_data import ACTIVITIES, EVENTS, HOUSEHOLDS, MEMBERS, SPACES
-from scripts.fixture_loader import domain_documents
+from scripts.fixture_loader import domain_documents, event_documents
 
 
 def test_domain_fixture_documents() -> None:
@@ -79,3 +79,15 @@ def test_hydrate_event_fixtures() -> None:
         assert journal.list() == expected
         for event in expected:
             assert journal.append(event) == event
+
+
+def test_event_fixtures_store_utc_timestamps() -> None:
+    """R-BICEP: Cross-check."""
+    for document in event_documents():
+        created = document.data["created"]
+        assert isinstance(created, str)
+        assert created.endswith("Z")
+        occurred = document.data["occurred"]
+        if occurred is not None:
+            assert isinstance(occurred, str)
+            assert occurred.endswith("Z")

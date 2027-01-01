@@ -1,6 +1,6 @@
 """Test the Membership module."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Optional
 
 import pytest
@@ -173,3 +173,16 @@ class TestMembership:
             membership.event_date = datetime.fromisoformat(
                 "2023-02-01T00:00:00Z"
             )
+
+
+def test_membership_timestamp_normalised() -> None:
+    """R-BICEP: Right."""
+    membership = Membership(
+        membership_id="membership-1",
+        household_id="household-1",
+        member_id="member-1",
+        membership_event=MembershipEvent.JOINED,
+        event_date=datetime.fromisoformat("2023-01-01T00:30:00+02:00"),
+    )
+    assert membership.event_date == datetime(2022, 12, 31, 22, 30, tzinfo=UTC)
+    assert membership.event_date.tzinfo is UTC

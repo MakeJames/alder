@@ -35,6 +35,8 @@ def client() -> InMemoryDocumentClient:
     "change",
     [
         {"event_id": "activity-1"},
+        {"event_id": None},
+        {"event_id": 123},
         {"schema_version": 2},
         {"event_type": EventType.CORRECTION},
         {"linked_event_id": "event-1"},
@@ -65,7 +67,9 @@ def test_invalid_time_bounds(
     """R-BICEP: Boundary."""
     client = Mock(spec=DocumentClient)
     journal = EventJournal(client, "household-1")
-    with pytest.raises(ValueError, match="Time bounds|Time range"):
+    with pytest.raises(
+        ValueError, match="Timestamp must include a timezone|Time range"
+    ):
         journal.list(since=since, before=before)
     client.query.assert_not_called()
 

@@ -1,6 +1,7 @@
 """Test the document representation of domain models."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -258,3 +259,37 @@ def test_unsupported_event_schema_version(version: JsonValue) -> None:
         DocumentMappingError, match="unsupported schema version"
     ):
         EVENT_MAPPER.from_document(document)
+
+
+def test_event_mapper_normalises_copied_timestamps() -> None:
+    """R-BICEP: Boundary."""
+    original = example_event()
+    local = datetime(
+        2026, 11, 1, 1, 30, tzinfo=ZoneInfo("America/New_York"), fold=1
+    )
+    copied = original.model_copy(update={"created": local, "occurred": local})
+    document = EVENT_MAPPER.to_document(copied)
+    assert document.data["created"] == "2026-11-01T06:30:00Z"
+    assert document.data["occurred"] == "2026-11-01T06:30:00Z"
+
+
+@pytest.mark.parametrize("identifier", [None, 123, ["household-1"]])
+def test_non_string_identifier(identifier: object) -> None:
+    """R-BICEP: Error."""
+    model = Household(household_id="household-1", name="Home").model_copy(
+        update={"household_id": identifier}
+    )
+    with pytest.raises(
+        DocumentMappingError, match="expected a string identifier"
+    ):
+        HOUSEHOLD_MAPPER.to_document(model)
+
+
+def test_event_mapper_reads_offset_timestamp() -> None:
+    """R-BICEP: Inverse."""
+    event = example_event(
+        created=datetime.fromisoformat("2026-11-01T06:30:00Z")
+    )
+    document = EVENT_MAPPER.to_document(event)
+    document.data["created"] = "2026-11-01T01:30:00-05:00"
+    assert EVENT_MAPPER.from_document(document) == event
