@@ -10,11 +10,13 @@ from alder.domain.membership import Member
 from alder.persistence.document import Document, JsonValue
 from alder.persistence.mapping import (
     ACTIVITY_MAPPER,
+    EVENT_MAPPER,
     HOUSEHOLD_MAPPER,
     MEMBER_MAPPER,
     SPACE_MAPPER,
     DocumentMappingError,
 )
+from tests.persistence.journal_contract import example_event
 
 
 def test_household_round_trip() -> None:
@@ -218,3 +220,41 @@ def test_mutated_model_fields() -> None:
     model.space_ids.append("invalid/identifier")
     with pytest.raises(DocumentMappingError, match="invalid domain fields"):
         ACTIVITY_MAPPER.to_document(model)
+
+
+def test_event_round_trip() -> None:
+    """R-BICEP: Inverse."""
+    event = example_event()
+    document = EVENT_MAPPER.to_document(event)
+    assert document.document_id == event.event_id
+    assert document.revision is None
+    assert document.data == {
+        "type": "event",
+        "schema_version": 1,
+        "event_type": "observation",
+        "event_pressure": "pending",
+        "name": "Tap leaking",
+        "description": None,
+        "household_id": "household-1",
+        "space_id": None,
+        "subject_id": "activity-1",
+        "linked_event_id": None,
+        "occurrence_id": None,
+        "created": "2027-01-01T10:30:00Z",
+        "duration": None,
+        "created_by": "member-1",
+        "member_id": None,
+        "occurred": None,
+    }
+    assert EVENT_MAPPER.from_document(document) == event
+
+
+@pytest.mark.parametrize("version", [None, True, 1.0, "1", 2])
+def test_unsupported_event_schema_version(version: JsonValue) -> None:
+    """R-BICEP: Boundary."""
+    document = EVENT_MAPPER.to_document(example_event())
+    document.data["schema_version"] = version
+    with pytest.raises(
+        DocumentMappingError, match="unsupported schema version"
+    ):
+        EVENT_MAPPER.from_document(document)
