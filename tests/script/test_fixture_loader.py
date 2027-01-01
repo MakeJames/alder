@@ -64,3 +64,12 @@ def test_invalid_home_selection_record(
     monkeypatch.setattr(fixture_loader, "HOME_SELECTIONS", [record])
     with pytest.raises(ValidationError):
         fixture_loader.home_selections()
+
+
+def test_event_loader_requires_recorded_timestamp(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R-BICEP: Error."""
+    monkeypatch.setattr(fixture_loader, "EVENTS", [{}])
+    with pytest.raises(ValueError, match="creation timestamp"):
+        fixture_loader.event_documents()

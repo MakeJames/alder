@@ -1,6 +1,8 @@
 """Test local domain fixture hydration."""
 
 from alder.domain.activity import Activity
+from alder.domain.event import Event
+from alder.persistence.journal import EventJournal
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.persistence.stores import (
     ActivityStore,
@@ -8,14 +10,20 @@ from alder.persistence.stores import (
     MemberStore,
     SpaceStore,
 )
-from local_data import ACTIVITIES, HOUSEHOLDS, MEMBERS, SPACES
+from local_data import ACTIVITIES, EVENTS, HOUSEHOLDS, MEMBERS, SPACES
 from scripts.fixture_loader import domain_documents
 
 
 def test_domain_fixture_documents() -> None:
     """R-BICEP: Cross-check."""
     documents = domain_documents()
-    expected = len(HOUSEHOLDS) + len(MEMBERS) + len(SPACES) + len(ACTIVITIES)
+    expected = (
+        len(HOUSEHOLDS)
+        + len(MEMBERS)
+        + len(SPACES)
+        + len(ACTIVITIES)
+        + len(EVENTS)
+    )
     assert len(documents) == expected
     assert len({document.document_id for document in documents}) == expected
     assert all(document.revision is None for document in documents)
@@ -55,3 +63,19 @@ def test_hydrate_domain_fixtures() -> None:
         entry.model.member_id
         for entry in members.fetch([row["member_id"] for row in MEMBERS])
     ] == [row["member_id"] for row in MEMBERS]
+
+
+def test_hydrate_event_fixtures() -> None:
+    """R-BICEP: Cross-check."""
+    client = InMemoryDocumentClient(domain_documents())
+    events = [Event.model_validate(row, extra="forbid") for row in EVENTS]
+    for household in HOUSEHOLDS:
+        identifier = household["household_id"]
+        journal = EventJournal(client, identifier)
+        expected = sorted(
+            (event for event in events if event.household_id == identifier),
+            key=lambda event: (event.effective, event.event_id),
+        )
+        assert journal.list() == expected
+        for event in expected:
+            assert journal.append(event) == event
