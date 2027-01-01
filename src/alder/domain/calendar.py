@@ -2,9 +2,9 @@
 
 from datetime import UTC, date, datetime, time, timedelta
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from alder.domain.shared import Identifier, Name, OptionalMarkdown
+from alder.domain.shared import Identifier, Name, OptionalMarkdown, UtcDatetime
 
 
 class CalendarEntry(BaseModel):
@@ -26,7 +26,7 @@ class CalendarEntry(BaseModel):
     event_date: date
     event_time: time | None = None
 
-    created: AwareDatetime = Field(
+    created: UtcDatetime = Field(
         default_factory=lambda: datetime.now(UTC), frozen=True
     )
 

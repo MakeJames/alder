@@ -1,6 +1,6 @@
 """Test the methods of the Calendar module."""
 
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from freezegun import freeze_time
@@ -192,3 +192,12 @@ class TestCalendarEntry:
         else:
             assert entry.preparation_window is None
             assert entry.recovery_window is None
+
+
+def test_calendar_created_normalised(calendar_entry: dict) -> None:
+    """R-BICEP: Right."""
+    calendar_entry["created"] = "2024-06-01T00:30:00+02:00"
+    entry = CalendarEntry(**calendar_entry)
+    assert entry.created == datetime(2024, 5, 31, 22, 30, tzinfo=UTC)
+    assert entry.created.tzinfo is UTC
+    assert entry.event_date == date(2024, 6, 15)

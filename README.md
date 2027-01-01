@@ -68,6 +68,8 @@ For available commands run: `uv run just --list`.
 
 `local_data/` contains static, domain-shaped records
 and example home selections.
+The loader maps households, members, spaces, activities and events
+to their document representations.
 Keep validation and conversion in the development loader,
 `scripts/fixture_loader.py`.
 

@@ -1,6 +1,7 @@
 """Shared event journal tests for document client implementations."""
 
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -227,3 +228,54 @@ class EventJournalContract:
         for event in (older, different_subject, target):
             journal.append(event)
         assert journal.list(subject_id="activity-1", since=BASELINE) == [target]
+
+    def test_dst_overlap_round_trip_and_retry(
+        self, client: DocumentClient, journal: EventJournal
+    ) -> None:
+        """R-BICEP: Inverse."""
+        zone = ZoneInfo("America/New_York")
+        first = datetime(2026, 11, 1, 1, 30, tzinfo=zone, fold=0)
+        second = datetime(2026, 11, 1, 1, 30, tzinfo=zone, fold=1)
+        event = example_event(created=second, occurred=first)
+        persisted = journal.append(event)
+        assert persisted == event
+        original = client.get(event.event_id)
+        assert original.data["created"] == "2026-11-01T06:30:00Z"
+        assert original.data["occurred"] == "2026-11-01T05:30:00Z"
+        assert journal.append(event) == persisted
+        assert client.get(event.event_id) == original
+
+    def test_dst_overlap_different_instants_conflict(
+        self, journal: EventJournal
+    ) -> None:
+        """R-BICEP: Error."""
+        zone = ZoneInfo("America/New_York")
+        first = datetime(2026, 11, 1, 1, 30, tzinfo=zone, fold=0)
+        second = datetime(2026, 11, 1, 1, 30, tzinfo=zone, fold=1)
+        original = example_event(occurred=first)
+        journal.append(original)
+        with pytest.raises(DocumentConflictError):
+            journal.append(example_event(occurred=second))
+        assert journal.get(original.event_id) == original
+
+    def test_dst_overlap_interval(self, journal: EventJournal) -> None:
+        """R-BICEP: Boundary."""
+        zone = ZoneInfo("America/New_York")
+        since = datetime(2026, 11, 1, 1, 45, tzinfo=zone, fold=0)
+        before = datetime(2026, 11, 1, 1, 15, tzinfo=zone, fold=1)
+        start = example_event("event-1", occurred=since)
+        inside = example_event(
+            "event-2", occurred=datetime(2026, 11, 1, 1, 0, tzinfo=zone, fold=1)
+        )
+        end = example_event("event-3", occurred=before)
+        for event in (end, inside, start):
+            journal.append(event)
+        assert journal.list(since=since, before=before) == [start, inside]
+
+    def test_dst_overlap_reversed_interval(self, journal: EventJournal) -> None:
+        """R-BICEP: Error."""
+        zone = ZoneInfo("America/New_York")
+        since = datetime(2026, 11, 1, 1, 15, tzinfo=zone, fold=1)
+        before = datetime(2026, 11, 1, 1, 45, tzinfo=zone, fold=0)
+        with pytest.raises(ValueError, match="Time range is reversed"):
+            journal.list(since=since, before=before)

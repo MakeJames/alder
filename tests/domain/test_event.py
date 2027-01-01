@@ -1,6 +1,7 @@
 """Test the methods in the event module."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun import freeze_time
@@ -436,3 +437,17 @@ class TestEvent:
         event["linked_event_id"] = None
         with pytest.raises(ValidationError):
             Event(**event)
+
+
+@pytest.mark.parametrize(("fold", "hour"), [(0, 5), (1, 6)])
+def test_event_timestamps_normalised(event: dict, fold: int, hour: int) -> None:
+    """R-BICEP: Boundary."""
+    local = datetime(
+        2026, 11, 1, 1, 30, tzinfo=ZoneInfo("America/New_York"), fold=fold
+    )
+    e = Event(**event, created=local, occurred=local)
+    expected = datetime(2026, 11, 1, hour, 30, tzinfo=UTC)
+    assert e.created == expected
+    assert e.occurred == expected
+    assert e.created.tzinfo is UTC
+    assert e.occurred.tzinfo is UTC

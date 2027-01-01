@@ -5,7 +5,6 @@ from enum import StrEnum
 
 import structlog
 from pydantic import (
-    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -17,6 +16,7 @@ from alder.domain.shared import (
     Name,
     OptionalIdentifier,
     OptionalMarkdown,
+    UtcDatetime,
 )
 
 log = structlog.get_logger(__name__)
@@ -86,10 +86,12 @@ class Event(BaseModel):
         subject_id: The Activity or Calendar linked to the event.
         linked_event_id: Another event to which this event is linked, if any.
         occurrence_id: The occurrence to which this event belongs, if any.
-        created: When the event was created.
+        created: When the event was created, in UTC.
+        duration: The duration of the event, if known.
         created_by: The user who created the event.
         member_id: The member associated with the event.
-        occurred: When the event occurred, if any.
+        occurred: When the event occurred, in UTC, if known.
+        schema_version: The version of the recorded event representation.
 
     """
 
@@ -112,7 +114,7 @@ class Event(BaseModel):
     linked_event_id: OptionalIdentifier = None
     occurrence_id: OptionalIdentifier = None
 
-    created: AwareDatetime = Field(default_factory=lambda: datetime.now(UTC))
+    created: UtcDatetime = Field(default_factory=lambda: datetime.now(UTC))
     duration: timedelta | None = Field(
         default=None,
         gt=timedelta(0),
@@ -121,7 +123,7 @@ class Event(BaseModel):
     created_by: Identifier = Field(min_length=1)
     member_id: OptionalIdentifier = None
 
-    occurred: AwareDatetime | None = Field(default=None)
+    occurred: UtcDatetime | None = Field(default=None)
 
     schema_version: int = Field(default=1, ge=1)
 

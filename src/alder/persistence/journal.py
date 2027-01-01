@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from alder.domain.event import Event
+from alder.domain.shared import as_utc
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
 from alder.persistence.errors import (
@@ -14,7 +15,12 @@ from alder.persistence.stores import HouseholdStore
 
 
 class EventJournal:
-    """Persist and retrieve immutable events for one household."""
+    """Persist and retrieve immutable events for one household.
+
+    Callers establish actor access and resolve references within the household.
+    The journal retains original events, including corrected events.
+    All event writes use this interface.
+    """
 
     def __init__(self, client: DocumentClient, household_id: str) -> None:
         """Initialise a household's event journal.
@@ -36,7 +42,9 @@ class EventJournal:
         """Record an event or return an identical event already recorded.
 
         Each write attempts creation with an unused identifier.
+        Corrections have their own identifiers and link to earlier events.
         Links can refer to events that arrive later.
+        Retry an uncertain write with the same event identifier and fields.
 
         Args:
             event: The event to record, with its original creation timestamp.
@@ -98,6 +106,8 @@ class EventJournal:
         Effective time is the occurrence timestamp when present,
         otherwise the creation timestamp.
         Events with equal effective times are ordered by identifier.
+        The client filters by household and subject;
+        the journal applies time bounds and ordering.
 
         Args:
             subject_id: Restrict results to this subject, if supplied.
@@ -114,11 +124,8 @@ class EventJournal:
             DocumentTransportError: If communication with the provider fails.
 
         """
-        if any(
-            bound is not None and bound.utcoffset() is None
-            for bound in (since, before)
-        ):
-            raise ValueError("Time bounds must include a timezone")
+        since = as_utc(since) if since is not None else None
+        before = as_utc(before) if before is not None else None
         if since is not None and before is not None and since > before:
             raise ValueError("Time range is reversed")
 
