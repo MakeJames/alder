@@ -9,6 +9,7 @@ from alder.persistence.document import Document
 from alder.persistence.mapping import DocumentMappingError
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.persistence.stores import HouseholdStore
+from tests.identifiers import sample_id
 from tests.persistence.store_contract import DomainStoreContract
 
 
@@ -25,8 +26,8 @@ def test_missing_stored_revision() -> None:
     """R-BICEP: Error."""
     client = Mock(spec=DocumentClient)
     client.get.return_value = Document(
-        "household-1",
+        sample_id("household-1"),
         {"type": "household", "schema_version": 1, "name": "Home"},
     )
     with pytest.raises(DocumentMappingError, match="missing revision"):
-        HouseholdStore(client).get("household-1")
+        HouseholdStore(client).get(sample_id("household-1"))

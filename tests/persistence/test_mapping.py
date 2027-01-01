@@ -17,15 +17,18 @@ from alder.persistence.mapping import (
     SPACE_MAPPER,
     DocumentMappingError,
 )
+from tests.identifiers import sample_id
 from tests.persistence.journal_contract import example_event
 
 
 def test_household_round_trip() -> None:
     """R-BICEP: Inverse."""
-    model = Household(household_id="household-1", name="Home", timezone="UTC")
+    model = Household(
+        household_id=sample_id("household-1"), name="Home", timezone="UTC"
+    )
     document = HOUSEHOLD_MAPPER.to_document(model, revision="opaque")
     assert document == Document(
-        "household-1",
+        sample_id("household-1"),
         {
             "type": "household",
             "schema_version": 1,
@@ -40,11 +43,13 @@ def test_household_round_trip() -> None:
 def test_member_round_trip() -> None:
     """R-BICEP: Inverse."""
     model = Member(
-        member_id="member-1", name="Member", email="member@example.com"
+        member_id=sample_id("member-1"),
+        name="Member",
+        email="member@example.com",
     )
     document = MEMBER_MAPPER.to_document(model)
     assert document == Document(
-        "member-1",
+        sample_id("member-1"),
         {
             "type": "member",
             "schema_version": 1,
@@ -59,15 +64,17 @@ def test_member_round_trip() -> None:
 def test_space_round_trip() -> None:
     """R-BICEP: Inverse."""
     model = Space(
-        space_id="space-1", household_id="household-1", display_name="Kitchen"
+        space_id=sample_id("space-1"),
+        household_id=sample_id("household-1"),
+        display_name="Kitchen",
     )
     document = SPACE_MAPPER.to_document(model)
     assert document == Document(
-        "space-1",
+        sample_id("space-1"),
         {
             "type": "space",
             "schema_version": 1,
-            "household_id": "household-1",
+            "household_id": sample_id("household-1"),
             "display_name": "Kitchen",
         },
     )
@@ -77,12 +84,12 @@ def test_space_round_trip() -> None:
 def test_activity_round_trip() -> None:
     """R-BICEP: Inverse."""
     model = Activity(
-        activity_id="activity-1",
-        household_id="household-1",
+        activity_id=sample_id("activity-1"),
+        household_id=sample_id("household-1"),
         name="Reset kitchen",
         description="Clean surfaces.",
         guidance="Wipe the worktop.",
-        space_ids=["space-1"],
+        space_ids=[sample_id("space-1")],
         window=MaintenanceWindow(
             preferred=timedelta(days=3), outer=timedelta(days=7)
         ),
@@ -91,15 +98,15 @@ def test_activity_round_trip() -> None:
     )
     document = ACTIVITY_MAPPER.to_document(model)
     assert document == Document(
-        "activity-1",
+        sample_id("activity-1"),
         {
             "type": "activity",
             "schema_version": 1,
-            "household_id": "household-1",
+            "household_id": sample_id("household-1"),
             "name": "Reset kitchen",
             "description": "Clean surfaces.",
             "guidance": "Wipe the worktop.",
-            "space_ids": ["space-1"],
+            "space_ids": [sample_id("space-1")],
             "window": {"preferred": "P3D", "outer": "P7D"},
             "duration": "PT25M",
             "effort": "high",
@@ -112,7 +119,9 @@ def test_wrong_namespace() -> None:
     """R-BICEP: Error."""
     with pytest.raises(DocumentMappingError, match="expected an identifier"):
         HOUSEHOLD_MAPPER.to_document(
-            Household(household_id="space-1", name="Home")
+            Household(
+                household_id=sample_id("household-1"), name="Home"
+            ).model_copy(update={"household_id": sample_id("space-1")})
         )
 
 
@@ -127,7 +136,8 @@ def test_empty_namespace_value() -> None:
 def test_wrong_document_type() -> None:
     """R-BICEP: Error."""
     doc = Document(
-        "household-1", {"type": "member", "schema_version": 1, "name": "Home"}
+        sample_id("household-1"),
+        {"type": "member", "schema_version": 1, "name": "Home"},
     )
     with pytest.raises(DocumentMappingError, match="expected type") as error:
         HOUSEHOLD_MAPPER.from_document(doc)
@@ -136,7 +146,9 @@ def test_wrong_document_type() -> None:
 
 def test_missing_document_type() -> None:
     """R-BICEP: Error."""
-    doc = Document("household-1", {"schema_version": 1, "name": "Home"})
+    doc = Document(
+        sample_id("household-1"), {"schema_version": 1, "name": "Home"}
+    )
     with pytest.raises(DocumentMappingError, match="expected type"):
         HOUSEHOLD_MAPPER.from_document(doc)
 
@@ -145,7 +157,7 @@ def test_missing_document_type() -> None:
 def test_unsupported_schema_version(version: JsonValue) -> None:
     """R-BICEP: Boundary."""
     doc = Document(
-        "household-1",
+        sample_id("household-1"),
         {"type": "household", "schema_version": version, "name": "Home"},
     )
     with pytest.raises(
@@ -156,7 +168,9 @@ def test_unsupported_schema_version(version: JsonValue) -> None:
 
 def test_missing_schema_version() -> None:
     """R-BICEP: Error."""
-    doc = Document("household-1", {"type": "household", "name": "Home"})
+    doc = Document(
+        sample_id("household-1"), {"type": "household", "name": "Home"}
+    )
     with pytest.raises(
         DocumentMappingError, match="unsupported schema version"
     ):
@@ -166,11 +180,11 @@ def test_missing_schema_version() -> None:
 def test_duplicate_identifier_field() -> None:
     """R-BICEP: Error."""
     doc = Document(
-        "household-1",
+        sample_id("household-1"),
         {
             "type": "household",
             "schema_version": 1,
-            "household_id": "household-2",
+            "household_id": sample_id("household-2"),
             "name": "Home",
         },
     )
@@ -183,7 +197,7 @@ def test_duplicate_identifier_field() -> None:
 def test_invalid_domain_fields() -> None:
     """R-BICEP: Error."""
     doc = Document(
-        "household-1",
+        sample_id("household-1"),
         {"type": "household", "schema_version": 1, "name": ""},
     )
     with pytest.raises(DocumentMappingError, match="invalid domain fields"):
@@ -193,7 +207,7 @@ def test_invalid_domain_fields() -> None:
 def test_unknown_domain_field() -> None:
     """R-BICEP: Error."""
     doc = Document(
-        "household-1",
+        sample_id("household-1"),
         {
             "type": "household",
             "schema_version": 1,
@@ -209,14 +223,17 @@ def test_invalid_document_envelope() -> None:
     """R-BICEP: Error."""
     with pytest.raises(DocumentMappingError, match="invalid document envelope"):
         HOUSEHOLD_MAPPER.to_document(
-            Household(household_id="household-1", name="Home"), revision=""
+            Household(household_id=sample_id("household-1"), name="Home"),
+            revision="",
         )
 
 
 def test_mutated_model_fields() -> None:
     """R-BICEP: Error."""
     model = Activity(
-        activity_id="activity-1", household_id="household-1", name="Reset"
+        activity_id=sample_id("activity-1"),
+        household_id=sample_id("household-1"),
+        name="Reset",
     )
     model.space_ids.append("invalid/identifier")
     with pytest.raises(DocumentMappingError, match="invalid domain fields"):
@@ -236,14 +253,14 @@ def test_event_round_trip() -> None:
         "event_pressure": "pending",
         "name": "Tap leaking",
         "description": None,
-        "household_id": "household-1",
+        "household_id": sample_id("household-1"),
         "space_id": None,
-        "subject_id": "activity-1",
+        "subject_id": sample_id("activity-1"),
         "linked_event_id": None,
         "occurrence_id": None,
         "created": "2027-01-01T10:30:00Z",
         "duration": None,
-        "created_by": "member-1",
+        "created_by": sample_id("member-1"),
         "member_id": None,
         "occurred": None,
         "effective_at": "2027-01-01T10:30:00.000000Z",
@@ -274,12 +291,12 @@ def test_event_mapper_normalises_copied_timestamps() -> None:
     assert document.data["occurred"] == "2026-11-01T06:30:00Z"
 
 
-@pytest.mark.parametrize("identifier", [None, 123, ["household-1"]])
+@pytest.mark.parametrize("identifier", [None, 123, [sample_id("household-1")]])
 def test_non_string_identifier(identifier: object) -> None:
     """R-BICEP: Error."""
-    model = Household(household_id="household-1", name="Home").model_copy(
-        update={"household_id": identifier}
-    )
+    model = Household(
+        household_id=sample_id("household-1"), name="Home"
+    ).model_copy(update={"household_id": identifier})
     with pytest.raises(
         DocumentMappingError, match="expected a string identifier"
     ):

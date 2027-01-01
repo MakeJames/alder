@@ -15,31 +15,34 @@ from alder.persistence.journal import EventJournal
 from alder.persistence.mapping import DocumentMappingError
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.persistence.stores import HouseholdStore, SpaceStore
+from tests.identifiers import sample_id
 from tests.persistence.journal_contract import example_event
 
 
 def test_client_initialisation_logged() -> None:
     """R-BICEP: Right."""
     with capture_logs() as logs:
-        InMemoryDocumentClient([Document("space-1", {})])
+        InMemoryDocumentClient([Document(sample_id("space-1"), {})])
     assert any(entry["log_level"] == "info" for entry in logs)
 
 
 @pytest.mark.parametrize(
     ("operation", "args", "level"),
     [
-        ("check", ("space-1",), "debug"),
-        ("get", ("space-1",), "debug"),
-        ("fetch", (["space-1"],), "debug"),
+        ("check", (sample_id("space-1"),), "debug"),
+        ("get", (sample_id("space-1"),), "debug"),
+        ("fetch", ([sample_id("space-1")],), "debug"),
         ("query", ({"type": "space"},), "debug"),
-        ("put", (Document("space-2", {}),), "info"),
+        ("put", (Document(sample_id("space-2"), {}),), "info"),
     ],
 )
 def test_client_operation_logged(
     operation: str, args: tuple[object, ...], level: str
 ) -> None:
     """R-BICEP: Right."""
-    client = InMemoryDocumentClient([Document("space-1", {"type": "space"})])
+    client = InMemoryDocumentClient(
+        [Document(sample_id("space-1"), {"type": "space"})]
+    )
     with capture_logs() as logs:
         getattr(client, operation)(*args)
     assert any(entry["log_level"] == level for entry in logs)
@@ -49,7 +52,7 @@ def test_missing_document_logged() -> None:
     """R-BICEP: Error."""
     client = InMemoryDocumentClient()
     with capture_logs() as logs, pytest.raises(DocumentNotFoundError):
-        client.get("space-1")
+        client.get(sample_id("space-1"))
     assert any(entry["log_level"] == "debug" for entry in logs)
     assert not any(
         entry["log_level"] in {"warning", "error", "critical"} for entry in logs
@@ -59,7 +62,7 @@ def test_missing_document_logged() -> None:
 def test_store_conflict_logged() -> None:
     """R-BICEP: Error."""
     store = HouseholdStore(InMemoryDocumentClient())
-    home = Household(household_id="household-1", name="Home")
+    home = Household(household_id=sample_id("household-1"), name="Home")
     store.put(home)
     with capture_logs() as logs, pytest.raises(DocumentConflictError):
         store.put(home)
@@ -70,17 +73,17 @@ def test_household_scope_violation_logged() -> None:
     """R-BICEP: Error."""
     client = InMemoryDocumentClient()
     HouseholdStore(client).put(
-        Household(household_id="household-1", name="Home")
+        Household(household_id=sample_id("household-1"), name="Home")
     )
-    SpaceStore(client, "household-1").put(
+    SpaceStore(client, sample_id("household-1")).put(
         Space(
-            space_id="space-1",
-            household_id="household-1",
+            space_id=sample_id("space-1"),
+            household_id=sample_id("household-1"),
             display_name="Kitchen",
         )
     )
     with capture_logs() as logs, pytest.raises(DocumentNotFoundError):
-        SpaceStore(client, "household-2").get("space-1")
+        SpaceStore(client, sample_id("household-2")).get(sample_id("space-1"))
     assert any(entry["log_level"] == "warning" for entry in logs)
 
 
@@ -88,9 +91,9 @@ def test_event_retry_is_not_a_warning() -> None:
     """R-BICEP: Right."""
     client = InMemoryDocumentClient()
     HouseholdStore(client).put(
-        Household(household_id="household-1", name="Home")
+        Household(household_id=sample_id("household-1"), name="Home")
     )
-    journal = EventJournal(client, "household-1")
+    journal = EventJournal(client, sample_id("household-1"))
     event = example_event()
     journal.append(event)
     with capture_logs() as logs:
@@ -105,9 +108,9 @@ def test_conflicting_event_logged() -> None:
     """R-BICEP: Error."""
     client = InMemoryDocumentClient()
     HouseholdStore(client).put(
-        Household(household_id="household-1", name="Home")
+        Household(household_id=sample_id("household-1"), name="Home")
     )
-    journal = EventJournal(client, "household-1")
+    journal = EventJournal(client, sample_id("household-1"))
     event = example_event()
     journal.append(event)
     with capture_logs() as logs, pytest.raises(DocumentConflictError):
@@ -148,7 +151,7 @@ def test_client_logs_exclude_sensitive_values() -> None:
 
 def test_corrupt_stored_data_logged_without_private_fields() -> None:
     """R-BICEP: Error."""
-    identifier = "household-1"
+    identifier = sample_id("household-1")
     name = "Private Household Name"
     invalid_timezone = "private@example.invalid"
     client = InMemoryDocumentClient(
@@ -173,11 +176,11 @@ def test_corrupt_stored_data_logged_without_private_fields() -> None:
 
 def test_event_validation_logs_exclude_private_fields() -> None:
     """R-BICEP: Error."""
-    identifier = "event-1"
+    identifier = sample_id("event-1")
     name = "Private event name"
     description = "Private event description"
     client = InMemoryDocumentClient()
-    journal = EventJournal(client, "household-1")
+    journal = EventJournal(client, sample_id("household-1"))
     event = example_event(identifier).model_copy(
         update={
             "linked_event_id": identifier,
@@ -190,3 +193,22 @@ def test_event_validation_logs_exclude_private_fields() -> None:
     assert any(entry["log_level"] == "warning" for entry in logs)
     assert name not in repr(logs)
     assert description not in repr(logs)
+
+
+def test_malformed_identifier_is_not_logged() -> None:
+    """R-BICEP: Error."""
+    identifier = "household-private-identifier"
+    document = Document(
+        identifier,
+        {
+            "type": "household",
+            "schema_version": 1,
+            "name": "Home",
+            "timezone": "Invalid/Timezone",
+        },
+    )
+    client = InMemoryDocumentClient([document])
+    with capture_logs() as logs, pytest.raises(DocumentMappingError):
+        HouseholdStore(client).get(identifier)
+    assert any(entry["log_level"] == "error" for entry in logs)
+    assert identifier not in repr(logs)

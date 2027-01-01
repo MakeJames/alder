@@ -18,10 +18,13 @@ from alder.persistence.stores import (
     MemberStore,
     SpaceStore,
 )
+from tests.identifiers import sample_id
 from tests.persistence.journal_contract import EventJournalContract
 
 
-def _household(client: DocumentClient, identifier: str = "household-1") -> str:
+def _household(
+    client: DocumentClient, identifier: str = sample_id("household-1")
+) -> str:
     HouseholdStore(client).put(
         Household(household_id=identifier, name=identifier)
     )
@@ -34,7 +37,7 @@ class DomainStoreContract(EventJournalContract):
     def test_household_round_trip(self, client: DocumentClient) -> None:
         """R-BICEP: Inverse."""
         store = HouseholdStore(client)
-        model = Household(household_id="household-1", name="Home")
+        model = Household(household_id=sample_id("household-1"), name="Home")
         stored = store.put(model)
         assert stored.model == model
         assert stored.revision
@@ -44,7 +47,9 @@ class DomainStoreContract(EventJournalContract):
         """R-BICEP: Inverse."""
         store = MemberStore(client)
         model = Member(
-            member_id="member-1", name="Member", email="member@example.com"
+            member_id=sample_id("member-1"),
+            name="Member",
+            email="member@example.com",
         )
         stored = store.put(model)
         assert store.get(model.member_id) == stored
@@ -53,7 +58,9 @@ class DomainStoreContract(EventJournalContract):
     def test_household_replacement(self, client: DocumentClient) -> None:
         """R-BICEP: Right."""
         store = HouseholdStore(client)
-        original = store.put(Household(household_id="household-1", name="Home"))
+        original = store.put(
+            Household(household_id=sample_id("household-1"), name="Home")
+        )
         model = original.model.model_copy(update={"name": "Renamed"})
         updated = store.put(model, original.revision)
         assert updated.model.name == "Renamed"
@@ -63,21 +70,31 @@ class DomainStoreContract(EventJournalContract):
     def test_stale_replacement(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         store = HouseholdStore(client)
-        original = store.put(Household(household_id="household-1", name="Home"))
+        original = store.put(
+            Household(household_id=sample_id("household-1"), name="Home")
+        )
         updated = store.put(
             original.model.model_copy(update={"name": "Updated"}),
             original.revision,
         )
         with pytest.raises(DocumentConflictError):
             store.put(original.model, original.revision)
-        assert store.get("household-1") == updated
+        assert store.get(sample_id("household-1")) == updated
 
     def test_bulk_member_retrieval(self, client: DocumentClient) -> None:
         """R-BICEP: Boundary."""
         store = MemberStore(client)
-        first = store.put(Member(member_id="member-1", name="First"))
-        second = store.put(Member(member_id="member-2", name="Second"))
-        assert store.fetch(["member-2", "member-1", "member-2"]) == [
+        first = store.put(Member(member_id=sample_id("member-1"), name="First"))
+        second = store.put(
+            Member(member_id=sample_id("member-2"), name="Second")
+        )
+        assert store.fetch(
+            [
+                sample_id("member-2"),
+                sample_id("member-1"),
+                sample_id("member-2"),
+            ]
+        ) == [
             second,
             first,
             second,
@@ -86,8 +103,8 @@ class DomainStoreContract(EventJournalContract):
     def test_missing_member(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         with pytest.raises(DocumentNotFoundError) as error:
-            MemberStore(client).get("member-absent")
-        assert error.value.document_id == "member-absent"
+            MemberStore(client).get(sample_id("member-absent"))
+        assert error.value.document_id == sample_id("member-absent")
 
     def test_empty_bulk_member_retrieval(self, client: DocumentClient) -> None:
         """R-BICEP: Boundary."""
@@ -98,7 +115,7 @@ class DomainStoreContract(EventJournalContract):
         household_id = _household(client)
         store = SpaceStore(client, household_id)
         model = Space(
-            space_id="space-1",
+            space_id=sample_id("space-1"),
             household_id=household_id,
             display_name="Kitchen",
         )
@@ -111,17 +128,17 @@ class DomainStoreContract(EventJournalContract):
         household_id = _household(client)
         SpaceStore(client, household_id).put(
             Space(
-                space_id="space-1",
+                space_id=sample_id("space-1"),
                 household_id=household_id,
                 display_name="Kitchen",
             )
         )
         store = ActivityStore(client, household_id)
         model = Activity(
-            activity_id="activity-1",
+            activity_id=sample_id("activity-1"),
             household_id=household_id,
             name="Reset kitchen",
-            space_ids=["space-1"],
+            space_ids=[sample_id("space-1")],
         )
         stored = store.put(model)
         assert stored.model == model
@@ -130,25 +147,25 @@ class DomainStoreContract(EventJournalContract):
     def test_household_scoped_list(self, client: DocumentClient) -> None:
         """R-BICEP: Right."""
         first_household = _household(client)
-        second_household = _household(client, "household-2")
+        second_household = _household(client, sample_id("household-2"))
         store = SpaceStore(client, first_household)
         first = store.put(
             Space(
-                space_id="space-1",
+                space_id=sample_id("space-1"),
                 household_id=first_household,
                 display_name="Kitchen",
             )
         )
         SpaceStore(client, second_household).put(
             Space(
-                space_id="space-2",
+                space_id=sample_id("space-2"),
                 household_id=second_household,
                 display_name="Hall",
             )
         )
         ActivityStore(client, first_household).put(
             Activity(
-                activity_id="activity-1",
+                activity_id=sample_id("activity-1"),
                 household_id=first_household,
                 name="Reset",
             )
@@ -162,58 +179,60 @@ class DomainStoreContract(EventJournalContract):
     def test_other_household_get(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         first_household = _household(client)
-        second_household = _household(client, "household-2")
+        second_household = _household(client, sample_id("household-2"))
         SpaceStore(client, second_household).put(
             Space(
-                space_id="space-1",
+                space_id=sample_id("space-1"),
                 household_id=second_household,
                 display_name="Hall",
             )
         )
         with pytest.raises(DocumentNotFoundError) as error:
-            SpaceStore(client, first_household).get("space-1")
-        assert error.value.document_id == "space-1"
+            SpaceStore(client, first_household).get(sample_id("space-1"))
+        assert error.value.document_id == sample_id("space-1")
 
     def test_other_household_fetch(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         first_household = _household(client)
-        second_household = _household(client, "household-2")
+        second_household = _household(client, sample_id("household-2"))
         SpaceStore(client, first_household).put(
             Space(
-                space_id="space-1",
+                space_id=sample_id("space-1"),
                 household_id=first_household,
                 display_name="Kitchen",
             )
         )
         SpaceStore(client, second_household).put(
             Space(
-                space_id="space-2",
+                space_id=sample_id("space-2"),
                 household_id=second_household,
                 display_name="Hall",
             )
         )
         with pytest.raises(DocumentNotFoundError) as error:
-            SpaceStore(client, first_household).fetch(["space-1", "space-2"])
-        assert error.value.document_id == "space-2"
+            SpaceStore(client, first_household).fetch(
+                [sample_id("space-1"), sample_id("space-2")]
+            )
+        assert error.value.document_id == sample_id("space-2")
 
     def test_other_household_write(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         first_household = _household(client)
-        second_household = _household(client, "household-2")
+        second_household = _household(client, sample_id("household-2"))
         space = Space(
-            space_id="space-1",
+            space_id=sample_id("space-1"),
             household_id=second_household,
             display_name="Hall",
         )
         with pytest.raises(ValueError, match="belongs to another household"):
             SpaceStore(client, first_household).put(space)
-        assert not client.check("space-1")
+        assert not client.check(sample_id("space-1"))
 
     def test_missing_household_reference(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         space = Space(
-            space_id="space-1",
-            household_id="household-absent",
+            space_id=sample_id("space-1"),
+            household_id=sample_id("household-absent"),
             display_name="Kitchen",
         )
         with pytest.raises(DocumentNotFoundError) as error:
@@ -227,14 +246,14 @@ class DomainStoreContract(EventJournalContract):
         """R-BICEP: Error."""
         household_id = _household(client)
         activity = Activity(
-            activity_id="activity-1",
+            activity_id=sample_id("activity-1"),
             household_id=household_id,
             name="Reset",
-            space_ids=["space-absent"],
+            space_ids=[sample_id("space-absent")],
         )
         with pytest.raises(DocumentNotFoundError) as error:
             ActivityStore(client, household_id).put(activity)
-        assert error.value.document_id == "space-absent"
+        assert error.value.document_id == sample_id("space-absent")
         assert not client.check(activity.activity_id)
 
     def test_other_household_space_reference(
@@ -242,50 +261,58 @@ class DomainStoreContract(EventJournalContract):
     ) -> None:
         """R-BICEP: Error."""
         first = _household(client)
-        second = _household(client, "household-2")
+        second = _household(client, sample_id("household-2"))
         SpaceStore(client, second).put(
-            Space(space_id="space-1", household_id=second, display_name="Hall")
+            Space(
+                space_id=sample_id("space-1"),
+                household_id=second,
+                display_name="Hall",
+            )
         )
         activity = Activity(
-            activity_id="activity-1",
+            activity_id=sample_id("activity-1"),
             household_id=first,
             name="Reset",
-            space_ids=["space-1"],
+            space_ids=[sample_id("space-1")],
         )
         with pytest.raises(DocumentNotFoundError) as error:
             ActivityStore(client, first).put(activity)
-        assert error.value.document_id == "space-1"
+        assert error.value.document_id == sample_id("space-1")
         assert not client.check(activity.activity_id)
 
     def test_mapping_failure(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         client.put(
             Document(
-                "household-1",
+                sample_id("household-1"),
                 {"type": "household", "schema_version": 2, "name": "Home"},
             )
         )
         with pytest.raises(
             DocumentMappingError, match="unsupported schema version"
         ):
-            HouseholdStore(client).get("household-1")
+            HouseholdStore(client).get(sample_id("household-1"))
 
     def test_other_household_replacement(self, client: DocumentClient) -> None:
         """R-BICEP: Error."""
         first = _household(client)
-        second = _household(client, "household-2")
+        second = _household(client, sample_id("household-2"))
         source = SpaceStore(client, first).put(
             Space(
-                space_id="space-1", household_id=first, display_name="Kitchen"
+                space_id=sample_id("space-1"),
+                household_id=first,
+                display_name="Kitchen",
             )
         )
         replacement = Space(
-            space_id="space-1", household_id=second, display_name="Hall"
+            space_id=sample_id("space-1"),
+            household_id=second,
+            display_name="Hall",
         )
         with pytest.raises(DocumentNotFoundError) as error:
             SpaceStore(client, second).put(replacement, source.revision)
-        assert error.value.document_id == "space-1"
-        assert SpaceStore(client, first).get("space-1") == source
+        assert error.value.document_id == sample_id("space-1")
+        assert SpaceStore(client, first).get(sample_id("space-1")) == source
 
     def test_space_replacement(self, client: DocumentClient) -> None:
         """R-BICEP: Right."""
@@ -293,7 +320,7 @@ class DomainStoreContract(EventJournalContract):
         store = SpaceStore(client, household_id)
         stored = store.put(
             Space(
-                space_id="space-1",
+                space_id=sample_id("space-1"),
                 household_id=household_id,
                 display_name="Kitchen",
             )
@@ -308,7 +335,7 @@ class DomainStoreContract(EventJournalContract):
         household_id = _household(client)
         store = SpaceStore(client, household_id)
         space = Space(
-            space_id="space-absent",
+            space_id=sample_id("space-absent"),
             household_id=household_id,
             display_name="Hall",
         )

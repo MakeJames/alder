@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from alder.domain.activity import Activity, Effort, MaintenanceWindow
+from tests.identifiers import sample_id
 
 
 class TestMaintenanceWindow:
@@ -141,26 +142,26 @@ class TestActivity:
         ("activity_id", "household_id", "name"),
         [
             pytest.param(
-                "activity_1",
-                "household_1",
+                sample_id("activity-1"),
+                sample_id("household-1"),
                 "Peal banana",
                 id="valid activity",
             ),
             pytest.param(
-                "activity_2",
-                "household_2",
+                sample_id("activity-2"),
+                sample_id("household-2"),
                 "Carve pumpkin",
                 id="valid activity 2",
             ),
             pytest.param(
-                "activity_3",
-                "household_3",
+                sample_id("activity-3"),
+                sample_id("household-3"),
                 "Bake cake",
                 id="valid activity 3",
             ),
             pytest.param(
-                "550e8400-e29b-41d4-a716-446655440000",
-                "550e8400-e29b-41d4-a716-446655440001",
+                "activity-550e8400-e29b-41d4-a716-446655440000",
+                "household-550e8400-e29b-41d4-a716-446655440001",
                 "Wash dishes",
                 id="valid activity with uuids",
             ),
@@ -203,8 +204,8 @@ class TestActivity:
         """R-BICEP: Error."""
         with pytest.raises(ValidationError):
             Activity(
-                activity_id="activity_1",
-                household_id="household_1",
+                activity_id=sample_id("activity-1"),
+                household_id=sample_id("household-1"),
                 name=name,  # type: ignore
             )
 
@@ -240,8 +241,8 @@ class TestActivity:
     ) -> None:
         """R-BICEP: Right."""
         activity = Activity(
-            activity_id="activity_1",
-            household_id="household_1",
+            activity_id=sample_id("activity-1"),
+            household_id=sample_id("household-1"),
             name="Test Activity",
             description=description,
             guidance=guidance,
@@ -251,10 +252,14 @@ class TestActivity:
 
     def test_activity_multiple_space_ids(self) -> None:
         """R-BICEP: Right."""
-        space_ids = ["space_1", "space_2", "space_3"]
+        space_ids = [
+            sample_id("space-1"),
+            sample_id("space-2"),
+            sample_id("space-3"),
+        ]
         activity = Activity(
-            activity_id="activity_1",
-            household_id="household_1",
+            activity_id=sample_id("activity-1"),
+            household_id=sample_id("household-1"),
             name="Test Activity",
             space_ids=space_ids,
         )
@@ -284,8 +289,8 @@ class TestActivity:
     def test_activity_duration_estimate(self, estimate: timedelta) -> None:
         """R-BICEP: Right."""
         activity = Activity(
-            activity_id="activity_1",
-            household_id="household_1",
+            activity_id=sample_id("activity-1"),
+            household_id=sample_id("household-1"),
             name="Test Activity",
             duration=estimate,
         )
@@ -316,8 +321,8 @@ class TestActivity:
         """R-BICEP: Error."""
         with pytest.raises(ValidationError):
             Activity(
-                activity_id="activity_1",
-                household_id="household_1",
+                activity_id=sample_id("activity-1"),
+                household_id=sample_id("household-1"),
                 name="Test Activity",
                 duration=estimate,
             )
@@ -349,8 +354,8 @@ class TestActivity:
     ) -> None:
         """R-BICEP: Right."""
         activity = Activity(
-            activity_id="activity_1",
-            household_id="household_1",
+            activity_id=sample_id("activity-1"),
+            household_id=sample_id("household-1"),
             name="Test Activity",
             effort=effort_value,
         )
@@ -379,8 +384,8 @@ class TestActivity:
         """R-BICEP: Right."""
         window = MaintenanceWindow(preferred=preferred, outer=outer)
         activity = Activity(
-            activity_id="activity_1",
-            household_id="household_1",
+            activity_id=sample_id("activity-1"),
+            household_id=sample_id("household-1"),
             name="Test Activity",
             window=window,
         )
@@ -395,8 +400,8 @@ class TestActivity:
             outer=timedelta(days=3),
         )
         activity = Activity(
-            activity_id="activity_1",
-            household_id="household_1",
+            activity_id=sample_id("activity-1"),
+            household_id=sample_id("household-1"),
             name="Test Activity",
             window=window,
         )
@@ -408,8 +413,8 @@ class TestActivity:
     def test_activity_default_window(self) -> None:
         """R-BICEP: Right."""
         activity = Activity(
-            activity_id="activity_1",
-            household_id="household_1",
+            activity_id=sample_id("activity-1"),
+            household_id=sample_id("household-1"),
             name="Test Activity",
         )
         assert activity.window is not None, "Activity.window should not be None"
@@ -426,8 +431,8 @@ class TestActivity:
             outer=timedelta(days=3),
         )
         activity = Activity(
-            activity_id="activity_1",
-            household_id="household_1",
+            activity_id=sample_id("activity-1"),
+            household_id=sample_id("household-1"),
             name="Test Activity",
             window=window,
         )

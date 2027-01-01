@@ -7,6 +7,7 @@ from pydantic import BaseModel, ValidationError
 from alder.domain.activity import Activity
 from alder.domain.event import Event
 from alder.domain.household import Household, Space
+from alder.domain.identifier import IdentifierNamespace, validate_identifier
 from alder.domain.membership import Member
 from alder.persistence.document import DOCUMENT_ADAPTER, Document, JsonObject
 from alder.persistence.query import timestamp_key
@@ -54,13 +55,14 @@ class DocumentMapper[ModelT: BaseModel]:
             raise DocumentMappingError(
                 repr(document_id), "expected a string identifier"
             )
-        prefix = f"{self.document_type}-"
-        if not document_id.startswith(prefix) or len(document_id) == len(
-            prefix
-        ):
+        try:
+            validate_identifier(
+                document_id, IdentifierNamespace(self.document_type)
+            )
+        except ValueError as error:
             raise DocumentMappingError(
                 document_id, f"expected an identifier in {self.document_type}"
-            )
+            ) from error
 
     def _serialise(self, model: ModelT) -> JsonObject:
         return model.model_dump(mode="json")

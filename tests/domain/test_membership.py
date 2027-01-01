@@ -11,6 +11,7 @@ from alder.domain.membership import (
     Membership,
     MembershipEvent,
 )
+from tests.identifiers import sample_id
 
 
 class TestMember:
@@ -20,14 +21,14 @@ class TestMember:
         ("member_id", "name", "email", "phone"),
         [
             pytest.param(
-                "member-1",
+                sample_id("member-1"),
                 "John Smith",
                 "jsmith@example.com",
                 "555-1234",
                 id="valid member",
             ),
             pytest.param(
-                "member-2",
+                sample_id("member-2"),
                 "Jane Doe",
                 None,
                 None,
@@ -55,7 +56,7 @@ class TestMember:
         ("member_id", "name"),
         [
             pytest.param("", "John Smith", id="empty member_id"),
-            pytest.param("member-1", "", id="empty name"),
+            pytest.param(sample_id("member-1"), "", id="empty name"),
             pytest.param("person/1", "John Smith", id="invalid member_id"),
             pytest.param("!", "John Smith", id="invalid member_id"),
         ],
@@ -68,15 +69,20 @@ class TestMember:
     def test_member_frozen_fields(self) -> None:
         """R-BICEP: Error."""
         member = Member(
-            member_id="member-1", name="John Smith", email="jsmith@eample.com"
+            member_id=sample_id("member-1"),
+            name="John Smith",
+            email="jsmith@eample.com",
         )
         with pytest.raises(ValidationError):
-            member.member_id = "member-2"
+            member.member_id = sample_id("member-2")
 
     def test_member_optional_fields(self) -> None:
         """R-BICEP: Right."""
         member = Member(
-            member_id="member-1", name="John Smith", email=None, phone=None
+            member_id=sample_id("member-1"),
+            name="John Smith",
+            email=None,
+            phone=None,
         )
         assert member.email is None
         assert member.phone is None
@@ -89,16 +95,16 @@ class TestMembership:
         ("membership_id", "household_id", "member_id", "event"),
         [
             pytest.param(
-                "membership-1",
-                "household-1",
-                "member-1",
+                sample_id("membership-1"),
+                sample_id("household-1"),
+                sample_id("member-1"),
                 MembershipEvent.JOINED,
                 id="valid membership",
             ),
             pytest.param(
-                "membership-2",
-                "household-1",
-                "member-2",
+                sample_id("membership-2"),
+                sample_id("household-1"),
+                sample_id("member-2"),
                 MembershipEvent.LEFT,
                 id="valid membership",
             ),
@@ -144,9 +150,9 @@ class TestMembership:
     ) -> None:
         """R-BICEP: Right."""
         membership = Membership(
-            membership_id="membership-1",
-            household_id="household-1",
-            member_id="member-1",
+            membership_id=sample_id("membership-1"),
+            household_id=sample_id("household-1"),
+            member_id=sample_id("member-1"),
             membership_event=event,
             event_date=datetime.fromisoformat("2023-01-01T00:00:00Z"),
         )
@@ -155,18 +161,18 @@ class TestMembership:
     def test_membership_frozen_fields(self) -> None:
         """R-BICEP: Error."""
         membership = Membership(
-            membership_id="membership-1",
-            household_id="household-1",
-            member_id="member-1",
+            membership_id=sample_id("membership-1"),
+            household_id=sample_id("household-1"),
+            member_id=sample_id("member-1"),
             membership_event=MembershipEvent.JOINED,
             event_date=datetime.fromisoformat("2023-01-01T00:00:00Z"),
         )
         with pytest.raises(ValidationError):
-            membership.membership_id = "membership-2"
+            membership.membership_id = sample_id("membership-2")
         with pytest.raises(ValidationError):
-            membership.household_id = "household-2"
+            membership.household_id = sample_id("household-2")
         with pytest.raises(ValidationError):
-            membership.member_id = "member-2"
+            membership.member_id = sample_id("member-2")
         with pytest.raises(ValidationError):
             membership.membership_event = MembershipEvent.LEFT
         with pytest.raises(ValidationError):
@@ -178,9 +184,9 @@ class TestMembership:
 def test_membership_timestamp_normalised() -> None:
     """R-BICEP: Right."""
     membership = Membership(
-        membership_id="membership-1",
-        household_id="household-1",
-        member_id="member-1",
+        membership_id=sample_id("membership-1"),
+        household_id=sample_id("household-1"),
+        member_id=sample_id("member-1"),
         membership_event=MembershipEvent.JOINED,
         event_date=datetime.fromisoformat("2023-01-01T00:30:00+02:00"),
     )

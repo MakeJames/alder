@@ -15,13 +15,8 @@ from alder.domain.shared import (
 @pytest.mark.parametrize(
     "value",
     [
-        pytest.param("a" * 128, id="max_length"),
-        pytest.param("a" * 1, id="min_length"),
-        pytest.param("123e4567-e89b-12d3-a456-426614174000", id="uuid"),
-        pytest.param(
-            "prefix-123e4567-e89b-12d3-a456-426614174000",
-            id="prefixed_uuid",
-        ),
+        "household-550e8400-e29b-41d4-a716-446655440000",
+        "event-8b7e41b5-64f8-5ef0-a762-546164cb1af0",
     ],
 )
 def test_identifier_valid(value: str) -> None:
@@ -36,6 +31,8 @@ def test_identifier_valid(value: str) -> None:
     [
         pytest.param("", id="empty_string"),
         pytest.param("   ", id="whitespace_string"),
+        pytest.param("household-1", id="non_uuid"),
+        pytest.param("550e8400-e29b-41d4-a716-446655440000", id="no_namespace"),
         pytest.param("invalid_characters!@#$%^&*()", id="invalid_characters"),
         pytest.param("a" * 129, id="too_long"),
         pytest.param("a" + " " * 50, id="right_padded"),
@@ -98,10 +95,8 @@ def test_optional_markdown_empty_string_to_none(value: str | None) -> None:
 @pytest.mark.parametrize(
     "value",
     [
-        pytest.param("a" * 128, id="max_length"),
-        pytest.param("a" * 1, id="min_length"),
-        pytest.param("123e4567-e89b-12d3-a456-426614174000", id="uuid"),
-        pytest.param("prefix-123e4567-e89", id="prefixed_uuid"),
+        "household-550e8400-e29b-41d4-a716-446655440000",
+        "event-8b7e41b5-64f8-5ef0-a762-546164cb1af0",
     ],
 )
 def test_optional_identifier_valid(value: str) -> None:

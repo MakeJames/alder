@@ -4,6 +4,7 @@ import ast
 from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
+from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 from pydantic import ValidationError
@@ -164,7 +165,14 @@ def test_fixture_ids_are_stable() -> None:
     original = load_fixtures()
     definitions = deepcopy(DEFINITIONS)
     for definition in definitions:
-        for collection in ("spaces", "events", "activities"):
+        for collection in (
+            "spaces",
+            "events",
+            "activities",
+            "memberships",
+            "calendar_entries",
+            "members",
+        ):
             definition[collection].reverse()
     reordered = load_fixtures(tuple(reversed(definitions)))
     assert {
@@ -173,6 +181,32 @@ def test_fixture_ids_are_stable() -> None:
         document.document_id: document.data
         for document in reordered.documents()
     }
+
+    assert {item.membership_id: item for item in original.memberships} == {
+        item.membership_id: item for item in reordered.memberships
+    }
+    assert {item.calendar_id: item for item in original.calendar_entries} == {
+        item.calendar_id: item for item in reordered.calendar_entries
+    }
+
+
+@pytest.mark.parametrize(
+    ("namespace", "key", "household"),
+    [
+        ("member", "test-person", ""),
+        ("calendar", "visit", "test-home"),
+        ("membership", "joined", "test-home"),
+        ("occurrence", "clean", "test-home"),
+    ],
+)
+def test_fixture_uuid_seed_unchanged(
+    namespace: str, key: str, household: str
+) -> None:
+    """R-BICEP: Cross-check."""
+    expected = uuid5(
+        NAMESPACE_URL, f"alder/fixtures/{namespace}/{household}/{key}"
+    )
+    assert fixture_id(namespace, key, household) == f"{namespace}-{expected}"
 
 
 def test_fixture_loads_are_isolated() -> None:

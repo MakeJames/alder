@@ -11,6 +11,7 @@ from alder.domain.activity import Activity
 from alder.domain.calendar import CalendarEntry
 from alder.domain.event import Event
 from alder.domain.household import Household, Space
+from alder.domain.identifier import IdentifierNamespace, format_identifier
 from alder.domain.membership import Member, Membership
 from alder.persistence.document import Document
 from alder.persistence.mapping import (
@@ -112,7 +113,7 @@ def fixture_id(namespace: str, key: str, household: str = "") -> str:
         A deterministic identifier independent of record order.
 
     Raises:
-        ValueError: If the fixture key or household key is invalid.
+        ValueError: If the namespace, fixture key or household key is invalid.
 
     """
     for value in (key, household) if household else (key,):
@@ -121,7 +122,9 @@ def fixture_id(namespace: str, key: str, household: str = "") -> str:
         ):
             raise ValueError(f"Invalid fixture key: {value!r}")
     path = f"alder/fixtures/{namespace}/{household}/{key}"
-    return f"{namespace}-{uuid5(NAMESPACE_URL, path)}"
+    return format_identifier(
+        IdentifierNamespace(namespace), uuid5(NAMESPACE_URL, path)
+    )
 
 
 def index_records(

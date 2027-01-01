@@ -12,7 +12,15 @@ from pydantic import (
     field_validator,
 )
 
-from alder.domain.shared import Identifier, Name, OptionalMarkdown
+from alder.domain.identifier import IdentifierNamespace
+from alder.domain.shared import (
+    ActivityIdentifier,
+    HouseholdIdentifier,
+    IdentifiedModel,
+    Name,
+    OptionalMarkdown,
+    SpaceIdentifier,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -83,7 +91,7 @@ class MaintenanceWindow(BaseModel):
     )
 
 
-class Activity(BaseModel):
+class Activity(IdentifiedModel):
     """A meaningful piece of work that can be measured.
 
     In Alder, household activities are more closely related to the outcome
@@ -106,13 +114,15 @@ class Activity(BaseModel):
 
     """
 
-    activity_id: Identifier = Field(frozen=True)
-    household_id: Identifier = Field(frozen=True)
+    _identifier_namespace = IdentifierNamespace.ACTIVITY
+
+    activity_id: ActivityIdentifier = Field(frozen=True)
+    household_id: HouseholdIdentifier = Field(frozen=True)
 
     name: Name
     description: OptionalMarkdown = None
     guidance: OptionalMarkdown = None
-    space_ids: list[Identifier] = Field(default_factory=list)
+    space_ids: list[SpaceIdentifier] = Field(default_factory=list)
 
     window: MaintenanceWindow | None = Field(
         default_factory=lambda: MaintenanceWindow(

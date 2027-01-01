@@ -7,6 +7,7 @@ from alder.domain.household import (
     Household,
     Space,
 )
+from tests.identifiers import sample_id
 
 
 class TestHousehold:
@@ -16,19 +17,19 @@ class TestHousehold:
         ("household_id", "name", "timezone"),
         [
             pytest.param(
-                "household-1",
+                sample_id("household-1"),
                 "Smith Family",
                 "Europe/London",
                 id="valid household",
             ),
             pytest.param(
-                "household-2",
+                sample_id("household-2"),
                 "Johnson Family",
                 "America/New_York",
                 id="valid household",
             ),
             pytest.param(
-                "household-3",
+                sample_id("household-3"),
                 "Williams Family",
                 "Asia/Tokyo",
                 id="valid household",
@@ -49,10 +50,10 @@ class TestHousehold:
     def test_household_creation_no_timezone(self) -> None:
         """R-BICEP: Boundary."""
         household = Household(
-            household_id="household-1",
+            household_id=sample_id("household-1"),
             name="Smith Family",
         )
-        assert household.household_id == "household-1"
+        assert household.household_id == sample_id("household-1")
         assert household.name == "Smith Family"
         assert household.tzinfo.key == "UTC"
 
@@ -62,9 +63,14 @@ class TestHousehold:
             pytest.param(
                 "", "Smith Family", "Europe/London", id="empty household_id"
             ),
-            pytest.param("household-1", "", "Europe/London", id="empty name"),
             pytest.param(
-                "household-1", "Smith Family", "", id="empty timezone"
+                sample_id("household-1"), "", "Europe/London", id="empty name"
+            ),
+            pytest.param(
+                sample_id("household-1"),
+                "Smith Family",
+                "",
+                id="empty timezone",
             ),
         ],
     )
@@ -79,7 +85,7 @@ class TestHousehold:
         ("household_id", "name", "timezone"),
         [
             pytest.param(
-                "household-1",
+                sample_id("household-1"),
                 "Smith Family",
                 "Invalid/Timezone",
                 id="invalid timezone",
@@ -96,17 +102,17 @@ class TestHousehold:
     def test_household_frozen_fields(self) -> None:
         """R-BICEP: Error."""
         household = Household(
-            household_id="household-1",
+            household_id=sample_id("household-1"),
             name="Smith Family",
             timezone="Europe/London",
         )
         with pytest.raises(ValidationError):
-            household.household_id = "household-2"
+            household.household_id = sample_id("household-2")
 
     def test_household_timezone_update(self) -> None:
         """R-BICEP: Right."""
         household = Household(
-            household_id="household-1",
+            household_id=sample_id("household-1"),
             name="Smith Family",
             timezone="Europe/London",
         )
@@ -116,7 +122,7 @@ class TestHousehold:
     def test_household_timezone_update_invalid(self) -> None:
         """R-BICEP: Error."""
         household = Household(
-            household_id="household-1",
+            household_id=sample_id("household-1"),
             name="Smith Family",
             timezone="Europe/London",
         )
@@ -135,25 +141,38 @@ class TestSpace:
     def test_space_creation(self) -> None:
         """R-BICEP: Right."""
         space = Space(
-            space_id="space-1",
-            household_id="household-1",
+            space_id=sample_id("space-1"),
+            household_id=sample_id("household-1"),
             display_name="Kitchen",
         )
-        assert space.space_id == "space-1"
-        assert space.household_id == "household-1"
+        assert space.space_id == sample_id("space-1")
+        assert space.household_id == sample_id("household-1")
         assert space.display_name == "Kitchen"
 
     @pytest.mark.parametrize(
         ("space_id", "household_id", "display_name"),
         [
-            pytest.param("", "household-1", "Kitchen", id="empty space_id"),
             pytest.param(
-                "space-1", "household/1", "Kitchen", id="invalid household_id"
+                "", sample_id("household-1"), "Kitchen", id="empty space_id"
             ),
             pytest.param(
-                "space/1", "household-1", "Kitchen", id="invalid space_id"
+                sample_id("space-1"),
+                "household/1",
+                "Kitchen",
+                id="invalid household_id",
             ),
-            pytest.param("space-1", "household-1", " ", id="empty name"),
+            pytest.param(
+                "space/1",
+                sample_id("household-1"),
+                "Kitchen",
+                id="invalid space_id",
+            ),
+            pytest.param(
+                sample_id("space-1"),
+                sample_id("household-1"),
+                " ",
+                id="empty name",
+            ),
         ],
     )
     def test_space_creation_invalid(
@@ -170,11 +189,11 @@ class TestSpace:
     def test_space_relationships_are_frozen(self) -> None:
         """R-BICEP: Error."""
         space = Space(
-            space_id="space-1",
-            household_id="household-1",
+            space_id=sample_id("space-1"),
+            household_id=sample_id("household-1"),
             display_name="Kitchen",
         )
         with pytest.raises(ValidationError):
-            space.space_id = "space-2"
+            space.space_id = sample_id("space-2")
         with pytest.raises(ValidationError):
-            space.household_id = "household-2"
+            space.household_id = sample_id("household-2")
