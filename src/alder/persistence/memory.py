@@ -59,7 +59,7 @@ class InMemoryDocumentClient(DocumentClient):
             raise
         log.info(
             "Document client initialised",
-            seed_count=len(self._documents),
+            document_count=len(self._documents),
             duration_ms=_elapsed_ms(started),
         )
 
@@ -238,7 +238,7 @@ class InMemoryDocumentClient(DocumentClient):
         started = perf_counter()
         action = "create" if document.revision is None else "replace"
         try:
-            stored = self._put(document)
+            stored, document_count = self._put(document)
         except DocumentConflictError:
             # The caller determines whether a conflict is an expected retry.
             log.debug(
@@ -254,11 +254,12 @@ class InMemoryDocumentClient(DocumentClient):
             operation="put",
             action=action,
             outcome="success",
+            document_count=document_count,
             duration_ms=_elapsed_ms(started),
         )
         return stored
 
-    def _put(self, document: Document) -> Document:
+    def _put(self, document: Document) -> tuple[Document, int]:
         with self._lock:
             current = self._documents.get(document.document_id)
             if current is None:
@@ -271,4 +272,4 @@ class InMemoryDocumentClient(DocumentClient):
                 document, data=deepcopy(document.data), revision=uuid4().hex
             )
             self._documents[document.document_id] = stored
-            return deepcopy(stored)
+            return deepcopy(stored), len(self._documents)
