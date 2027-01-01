@@ -20,23 +20,27 @@ as new types of object are introduced.
 Alder will adopt namespaced identifiers
 for independently addressable domain objects.
 
-An identifier will comprise a recognised namespace
-and an opaque value
-which together uniquely identify a domain object.
-
+An identifier comprises a recognised namespace
+and a canonical UUID.
 For example:
 
-- `activity-019abc123`
-- `calendar-019abc456`
-- `event-019abc789`
+- `activity-550e8400-e29b-41d4-a716-446655440000`
+- `calendar-22bfe65e-982c-42a7-9d05-e2a31ae3039a`
+- `event-b32f8790-99ee-43c0-a40c-ee4ea685d526`
+
+Generate random UUIDv4 identifiers when creating domain objects.
+Development fixtures may use deterministic UUIDv5 identifiers
+derived from non-personal fixture keys.
+Validate the namespace and canonical UUID form when hydrating objects;
+retain the supplied identifier.
 
 The namespace identifies the kind of object being referenced,
 allowing the application to determine
 how the reference should be resolved.
 
-Identifiers should remain stable throughout the lifetime
-of the object they identify
-and should not encode mutable information.
+Identifiers remain stable throughout the lifetime of the object.
+Generate a new identifier only when creating a new object or occurrence.
+Retain identifiers for updates and retries.
 
 ## Rationale
 
@@ -54,8 +58,10 @@ while remaining independent of the underlying persistence technology.
 ## Consequences
 
 - References may accommodate multiple recognised types of domain object.
-- Identifier generation should use consistent namespace conventions.
-- Namespaces should be explicitly recognised by the application.
+- Generate and validate identifiers using shared namespace conventions.
+- The application recognises the household, member, membership, space,
+  activity, calendar, event and occurrence namespaces.
+- System actors are distinct from member identities.
 - Reference resolution should be the responsibility of the application.
 - The opaque component of an identifier should not carry business meaning.
 - Identifiers should remain independent of database-specific metadata.
