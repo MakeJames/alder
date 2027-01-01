@@ -1,9 +1,8 @@
 ---
 name: "Feature Request"
-description: "Propose a new feature or improvement."
+about: "Propose a new feature or improvement."
 title: "[Feature]: "
 labels: "enhancement"
-body: "./ISSUE_TEMPLATE/feature.md"
 assignees: ''
 ---
 
@@ -31,4 +30,3 @@ libraries, or external factors?
 ### Additional Context
 
 Add any other context about the problem here.
-
