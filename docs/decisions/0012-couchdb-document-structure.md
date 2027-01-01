@@ -52,8 +52,7 @@ For example,
 an event query on `household_id` and `effective_at`
 uses `data.household_id` and `data.effective_at` in CouchDB.
 
-This structure allows the application to evolve its document structure
-without impacting the CouchDB adapter or database configuration.
+This structure keeps CouchDB metadata out of the application model.
 
 ## Consequences
 
