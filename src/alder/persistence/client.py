@@ -12,6 +12,18 @@ class DocumentClient(Protocol):
 
     Clients return independent copies of document payloads
     and translate provider failures into DocumentClientError subclasses.
+
+    Clients log operations, outcomes, counts and durations using structlog.
+    Ordinary reads, misses and revision conflicts use DEBUG;
+    successful writes and client initialisation use INFO.
+    Provider failures use ERROR.
+    Stores and journals log scope violations and unreconciled conflicts
+    at WARNING, and invalid stored documents at ERROR.
+
+    Log operational metadata only.
+    Keep document identifiers, payloads, revisions, query fields and values,
+    credentials and raw exception details out of logs.
+    Time network requests within the provider implementation.
     """
 
     def check(self, document_id: str) -> bool:
