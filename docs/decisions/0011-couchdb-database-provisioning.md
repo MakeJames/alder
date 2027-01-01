@@ -44,8 +44,14 @@ and application credentials to the deployment configuration.
 
 These steps are a prerequisite to a deploy the web and scheduler runtimes.
 
-Database connection lifecycling, readiness checks
-and use application credentials with database member privileges.
+Database Administrative privileges **must**
+be restricted to the deployment process.
+Application runtime database credentials
+must be scoped to the provisioned database and
+must only have database member privileges.
+
+The application manages database connection lifecycles and readiness checks
+and uses application credentials with database member privileges.
 
 Administrative access credentials only belong to the deployment process.
 They are not used by the web or scheduler runtimes.
