@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from alder.persistence.document import Document
+from alder.persistence.query import TimestampRange
 
 
 class DocumentClient(Protocol):
@@ -65,15 +66,25 @@ class DocumentClient(Protocol):
         """
         ...
 
-    def query(self, match: Mapping[str, str]) -> list[Document]:
+    def query(
+        self,
+        match: Mapping[str, str],
+        *,
+        interval: TimestampRange | None = None,
+    ) -> list[Document]:
         """Find documents by matching top-level string fields.
 
         Each supplied field must equal the specified string.
         Matching is case-sensitive.
+        If an interval is supplied, the provider matches only documents
+        whose specified timestamp field falls within that interval.
+        Timestamp fields use the fixed-precision UTC timestamp key.
 
         Args:
             match: One or more plain, top-level field names
                 and their expected string values.
+            interval: Optional half-open range over a sortable UTC timestamp
+                field. Missing and non-string timestamp values do not match.
 
         Returns:
             A list of matching documents with their current revisions

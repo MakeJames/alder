@@ -5,6 +5,7 @@ and supplies a function-scoped client fixture with an empty document store.
 """
 
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -14,6 +15,7 @@ from alder.persistence.errors import (
     DocumentConflictError,
     DocumentNotFoundError,
 )
+from alder.persistence.query import TimestampRange, timestamp_key
 
 
 class DocumentClientContract:
@@ -218,3 +220,75 @@ class DocumentClientContract:
         )
         assert client.query({"household_id": "house-a"}) == []
         assert client.query({"household_id": "house-b"}) == [updated]
+
+    def test_query_timestamp_range(self, client: DocumentClient) -> None:
+        """R-BICEP: Boundary."""
+        start = datetime(2027, 1, 1, tzinfo=UTC)
+        end = start + timedelta(microseconds=2)
+        match: JsonObject = {"type": "sample", "household_id": "house-a"}
+        before = timestamp_key(start - timedelta(microseconds=1))
+        inside = timestamp_key(start + timedelta(microseconds=1))
+        first = client.put(
+            Document("sample-1", {**match, "at": timestamp_key(start)})
+        )
+        second = client.put(Document("sample-2", {**match, "at": inside}))
+        non_matching: list[tuple[str, JsonObject]] = [
+            ("prior", {**match, "at": before}),
+            ("end", {**match, "at": timestamp_key(end)}),
+            ("wrong-house", {**match, "household_id": "house-b", "at": inside}),
+            ("wrong-type", {**match, "type": "other", "at": inside}),
+            ("missing", match),
+            ("null", {**match, "at": None}),
+            ("array", {**match, "at": [inside]}),
+            ("number", {**match, "at": 1}),
+        ]
+        for key, data in non_matching:
+            client.put(Document(f"sample-{key}", data))
+        result = client.query(
+            {"type": "sample", "household_id": "house-a"},
+            interval=TimestampRange("at", start, end),
+        )
+        assert sorted(result, key=lambda doc: doc.document_id) == [
+            first,
+            second,
+        ]
+
+    def test_query_empty_timestamp_interval(
+        self, client: DocumentClient
+    ) -> None:
+        """R-BICEP: Boundary."""
+        start = datetime(2027, 1, 1, tzinfo=UTC)
+        client.put(
+            Document("sample-1", {"type": "sample", "at": timestamp_key(start)})
+        )
+        assert (
+            client.query(
+                {"type": "sample"}, interval=TimestampRange("at", start, start)
+            )
+            == []
+        )
+
+    def test_query_timestamp_range_returns_all_matches(
+        self, client: DocumentClient
+    ) -> None:
+        """R-BICEP: Boundary."""
+        start = datetime(2027, 1, 1, tzinfo=UTC)
+        documents = [
+            client.put(
+                Document(
+                    f"sample-{index}",
+                    {
+                        "type": "sample",
+                        "at": timestamp_key(start + timedelta(seconds=index)),
+                    },
+                )
+            )
+            for index in range(35)
+        ]
+        result = client.query(
+            {"type": "sample"},
+            interval=TimestampRange("at", start, start + timedelta(minutes=1)),
+        )
+        assert {doc.document_id for doc in result} == {
+            doc.document_id for doc in documents
+        }

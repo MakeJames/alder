@@ -1,11 +1,10 @@
 """Shared domain models and utilities for the application."""
 
-from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, AwareDatetime, BeforeValidator, Field
 
-from alder.utils import empty_string_to_none, normalise_string
+from alder.utils import as_utc, empty_string_to_none, normalise_string
 
 type Identifier = Annotated[
     str,
@@ -46,24 +45,6 @@ type Name = Annotated[
     ),
     BeforeValidator(normalise_string),
 ]
-
-
-def as_utc(value: datetime) -> datetime:
-    """Convert an aware timestamp to UTC.
-
-    Args:
-        value: A timestamp with a timezone.
-
-    Returns:
-        The same instant in UTC.
-
-    Raises:
-        ValueError: If the timestamp lacks a timezone.
-
-    """
-    if value.utcoffset() is None:
-        raise ValueError("Timestamp must include a timezone")
-    return value.astimezone(UTC)
 
 
 type UtcDatetime = Annotated[AwareDatetime, AfterValidator(as_utc)]

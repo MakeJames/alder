@@ -1,6 +1,7 @@
 """Utility functions for Alder."""
 
 import re
+from datetime import UTC, datetime
 
 import structlog
 
@@ -61,3 +62,21 @@ def normalise_string(value: object) -> object:
         return None
 
     return stripped_value
+
+
+def as_utc(value: datetime) -> datetime:
+    """Convert an aware timestamp to UTC.
+
+    Args:
+        value: A timestamp with a timezone.
+
+    Returns:
+        The same instant in UTC.
+
+    Raises:
+        ValueError: If the timestamp lacks a timezone.
+
+    """
+    if value.utcoffset() is None:
+        raise ValueError("Timestamp must include a timezone")
+    return value.astimezone(UTC)
