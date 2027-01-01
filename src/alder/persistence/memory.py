@@ -12,6 +12,7 @@ from alder.persistence.errors import (
     DocumentConflictError,
     DocumentNotFoundError,
 )
+from alder.persistence.query import TimestampRange, timestamp_key
 
 
 class InMemoryDocumentClient(DocumentClient):
@@ -85,11 +86,17 @@ class InMemoryDocumentClient(DocumentClient):
         """
         return [self.get(document_id) for document_id in document_ids]
 
-    def query(self, match: Mapping[str, str]) -> list[Document]:
+    def query(
+        self,
+        match: Mapping[str, str],
+        *,
+        interval: TimestampRange | None = None,
+    ) -> list[Document]:
         """Find documents matching all supplied top-level fields.
 
         Args:
             match: Field names and their expected string values.
+            interval: Optional half-open range over a sortable UTC timestamp.
 
         Returns:
             Independent copies of matching documents in unspecified order.
@@ -104,6 +111,8 @@ class InMemoryDocumentClient(DocumentClient):
         ):
             raise ValueError("Expected one or more plain top-level fields")
 
+        lower = timestamp_key(interval.since) if interval is not None else ""
+        upper = timestamp_key(interval.before) if interval is not None else ""
         with self._lock:
             return [
                 deepcopy(document)
@@ -111,6 +120,15 @@ class InMemoryDocumentClient(DocumentClient):
                 if all(
                     document.data.get(key) == value
                     for key, value in match.items()
+                )
+                and (
+                    interval is None
+                    or (
+                        isinstance(
+                            value := document.data.get(interval.field), str
+                        )
+                        and lower <= value < upper
+                    )
                 )
             ]
 
