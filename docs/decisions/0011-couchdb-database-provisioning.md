@@ -4,43 +4,64 @@
 
 ## Context
 
-Alder uses CouchDB to store household records and events.
+Initially, Alder will use CouchDB to store household records and events.
 The database requires indexes, access controls
 and validation rules before application requests can be served.
+
+Web and scheduler runtimes connect to the same provisioned database.
+
+Automated, repeatable deployments of the application
+require a defined process for installing and upgrading the database schema.
+
+This decision relates to the provision
+and account management of an Alder runtime using CouchDB as its database.
 
 ## Decision
 
 Configuration and administration of the deployed database
 are maintained outside this repository.
-Infrastructure manages the CouchDB service,
-provisions one database per Alder deployment
-and configures database membership and credentials.
+The Indexes and validation rules required by its document schema
+is defined in version-controlled application code.
 
-Alder defines the version-controlled indexes and validation rules
-required by its document schema.
-The external deployment process installs those definitions
-in the provisioned database.
+Additional CouchDB administration is required to provision
+a database,
+and create credentials with appropriate privileges for the web
+and scheduler runtimes.
+
+As part of the deployment process,
+the index and document schema definitions are installed.
+This may require temporary administrative credentials.
+These should be provided as
+runtime environment variables to the deployment process.
 Schema installation is repeatable and preserves existing documents.
 
-The web and scheduler runtimes connect to the provisioned database,
-check readiness
+The recommended approach is to:
+1. Provision a CouchDB database for the deployment.
+2. Create a database user account for the web runtime.
+3. Create a database user account for the scheduler runtime.
+4. Provide the database connection information
+and application credentials to the deployment configuration.
+5. Deploy the web and scheduler runtimes,
+with a runtime variable with administrative credentials
+for the database provisioning process.
+
+Database connection lifecycling, readiness checks
 and use application credentials with database member privileges.
-Administrative credentials belong to the deployment process.
 
-Database validation prevents application credentials
-from replacing or deleting recorded events.
-Corrections are recorded as new events.
-
-CouchDB is private to the deployment.
-The application controls access to household records.
+Administrative access credentials only belong to the deployment process.
+They are not used by the web or scheduler runtimes.
 
 ## Consequences
 
+Application deployment depends on CouchDB administration by a privileged user,
+outside the application code repository.
+
 Infrastructure provisioning and schema installation
 have separate lifecycles from the web and scheduler runtimes.
+
 The runtime reports unavailable or inaccessible databases
 as readiness failures.
 
-The integration test harness provisions a disposable CouchDB database
-and installs the same schema definitions used in deployments.
-The CI integration job runs independently of the unit tests.
+A CI integration job is required to verify that
+a CouchDB database can be provisioned and the schema installed successfully.
+This will run independently of the unit tests.
