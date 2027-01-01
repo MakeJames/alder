@@ -38,7 +38,7 @@ Store the document payload under `data`.
 }
 ```
 
-Application code can map this representation
+The CouchDB adapter maps this representation
 to the existing application document structure.
 
 Mappers define the payload fields and schema versions.
@@ -47,6 +47,7 @@ as described in ADRs 0007 and 0008.
 The CouchDB adapter maps each query field to `data.<field>`
 when constructing Mango selectors.
 Both exact matches and timestamp ranges use this translation.
+Database indexes use the same field paths.
 
 For example,
 an event query on `household_id` and `effective_at`
