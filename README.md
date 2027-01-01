@@ -66,23 +66,8 @@ For available commands run: `uv run just --list`.
 
 ### Local fixtures
 
-`local_data/` contains static, domain-shaped records
-and example home selections.
-The loader maps households, members, spaces, activities and events
-to their document representations.
-Keep validation and conversion in the development loader,
-`scripts/fixture_loader.py`.
-
-For example, hydrate a home view against the committed fixtures:
-
-```python
-from alder.persistence.memory import InMemoryDocumentClient
-from alder.presentation.hydration import hydrate_home
-from scripts.fixture_loader import domain_documents, home_selections
-
-client = InMemoryDocumentClient(domain_documents())
-view = hydrate_home(client, home_selections()[0])
-```
+See [the local data guide](local_data/README.md) for fixture definitions,
+validation and hydration.
 
 ### Application entrypoints
 
