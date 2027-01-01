@@ -87,9 +87,11 @@ class Event(BaseModel):
         linked_event_id: Another event to which this event is linked, if any.
         occurrence_id: The occurrence to which this event belongs, if any.
         created: When the event was created.
+        duration: The duration of the event, if known.
         created_by: The user who created the event.
         member_id: The member associated with the event.
         occurred: When the event occurred, if any.
+        schema_version: The version of the recorded event representation.
 
     """
 
