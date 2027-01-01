@@ -20,8 +20,8 @@ and account management of an Alder runtime using CouchDB as its database.
 
 Configuration and administration of the deployed database
 are maintained outside this repository.
-The Indexes and validation rules required by its document schema
-is defined in version-controlled application code.
+The indexes and validation rules required by its document schema
+are defined in version-controlled application code.
 
 Additional CouchDB administration is required to provision
 a database,
@@ -41,9 +41,10 @@ The recommended approach is to:
 3. Create a database user account for the scheduler runtime.
 4. Provide the database connection information
 and application credentials to the deployment configuration.
-5. Deploy the web and scheduler runtimes,
-with a runtime variable with administrative credentials
-for the database provisioning process.
+
+
+These will be considered a pre-requisite deployment step
+that must be completed before a deploy the web and scheduler runtimes.
 
 Database connection lifecycling, readiness checks
 and use application credentials with database member privileges.
