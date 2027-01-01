@@ -133,7 +133,6 @@ class Event(BaseModel):
         if self.linked_event_id == self.event_id:
             log.warning(
                 "linked_event_id cannot be the same as event_id",
-                event_id=self.event_id,
             )
             raise ValueError("linked_event_id cannot be the same as event_id")
         return self
@@ -147,7 +146,6 @@ class Event(BaseModel):
         ):
             log.warning(
                 "Correction events must have a linked_event_id",
-                event_id=self.event_id,
             )
             raise ValueError("correction events must have a linked_event_id")
         return self

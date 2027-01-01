@@ -64,8 +64,6 @@ class MaintenanceWindow(BaseModel):
         if value < preferred:
             log.debug(
                 "Outer interval cannot be less than preferred.",
-                outer=value,
-                preferred=preferred,
             )
             raise ValueError("Outer interval cannot be less than preferred.")
 
