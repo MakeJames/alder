@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ValidationError
 
 from alder.domain.activity import Activity
+from alder.domain.event import Event
 from alder.domain.household import Household, Space
 from alder.domain.membership import Member
 from alder.persistence.document import DOCUMENT_ADAPTER, Document
@@ -139,3 +140,29 @@ HOUSEHOLD_MAPPER = DocumentMapper(Household, "household", "household_id")
 MEMBER_MAPPER = DocumentMapper(Member, "member", "member_id")
 SPACE_MAPPER = DocumentMapper(Space, "space", "space_id")
 ACTIVITY_MAPPER = DocumentMapper(Activity, "activity", "activity_id")
+
+
+class EventMapper(DocumentMapper[Event]):
+    """Map an immutable event, including its recorded schema version."""
+
+    def from_document(self, document: Document) -> Event:
+        """Reconstruct an event with its original creation timestamp.
+
+        Args:
+            document: The event document.
+
+        Returns:
+            The validated event with its recorded schema version.
+
+        Raises:
+            DocumentMappingError: If the stored event is invalid
+                or its creation timestamp is absent.
+
+        """
+        if "created" not in document.data:
+            raise DocumentMappingError(document.document_id, "missing created")
+        event = super().from_document(document)
+        return event.model_copy(update={"schema_version": SCHEMA_VERSION})
+
+
+EVENT_MAPPER = EventMapper(Event, "event", "event_id")
