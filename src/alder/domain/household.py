@@ -8,6 +8,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
 )
 
@@ -53,6 +54,7 @@ class Household(BaseModel):
     def validate_timezone(
         cls,
         value: str | None,
+        info: ValidationInfo,
     ) -> str | None:
         """Validate the timezone."""
         if value is None:
@@ -61,7 +63,10 @@ class Household(BaseModel):
         try:
             ZoneInfo(value)
         except (ZoneInfoNotFoundError, ValueError) as e:
-            log.warning("Invalid timezone provided for household")
+            log.warning(
+                "Invalid timezone provided for household",
+                household_id=info.data.get("household_id", "unknown"),
+            )
             raise ValueError(f"Invalid timezone: {value}") from e
 
         return value
@@ -70,7 +75,10 @@ class Household(BaseModel):
     def tzinfo(self) -> ZoneInfo:
         """Return the timezone as a ZoneInfo object."""
         if self.timezone is None:
-            log.warning("Household timezone is None, defaulting to UTC.")
+            log.warning(
+                "Household timezone is None, defaulting to UTC.",
+                household_id=self.household_id,
+            )
             return ZoneInfo("UTC")
         return ZoneInfo(self.timezone)
 
