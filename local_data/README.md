@@ -8,7 +8,7 @@ Members without household membership are defined separately.
 Use readable, stable keys in place of document IDs.
 Member keys are global;
 other keys are scoped to the household and record type.
-The development loader generates deterministic namespaced IDs,
+The development loader generates deterministic namespaced UUIDv5 IDs,
 resolves references and validates the domain objects.
 Display names can change without changing the keys.
 
@@ -33,7 +33,7 @@ Use `member`, `space`, `spaces`, `linked_event` and `occurrence`
 for fixture references.
 Event subjects use `activity:<key>` or `calendar:<key>`.
 Use `member:<key>` for an event created by a member,
-or an actor identifier for a system event.
+or the recognised actor identifier `system-fixtures` for a system event.
 Home selections use `activities` and typed context `reference` keys.
 Events and calendar entries require explicit creation timestamps.
 
