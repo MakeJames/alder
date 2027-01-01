@@ -10,13 +10,15 @@ and validation rules before application requests can be served.
 
 ## Decision
 
+Configuration and administration of the deployed database
+are maintained outside this repository.
 Infrastructure manages the CouchDB service,
 provisions one database per Alder deployment
 and configures database membership and credentials.
 
 Alder defines the version-controlled indexes and validation rules
 required by its document schema.
-An explicit administrative deployment step installs those definitions
+The external deployment process installs those definitions
 in the provisioned database.
 Schema installation is repeatable and preserves existing documents.
 
