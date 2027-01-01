@@ -30,8 +30,15 @@ The CouchDB adapter translates between this representation
 and the application document.
 
 Mappers define the payload fields and schema versions.
-Queries address fields within `data`.
-Indexes use the corresponding payload paths.
+The document client queries top-level payload fields
+as described in ADRs 0007 and 0008.
+The CouchDB adapter maps each query field to `data.<field>`
+when constructing Mango selectors.
+Both exact matches and timestamp ranges use this translation.
+
+For example, a query on `household_id` and `effective_at`
+uses `data.household_id` and `data.effective_at` in CouchDB.
+Database index definitions use the same paths.
 
 ## Consequences
 
