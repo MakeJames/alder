@@ -4,8 +4,10 @@ An implementation inherits DocumentClientContract in a test_*.py module
 and supplies a function-scoped client fixture with an empty document store.
 """
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import Protocol
 
 import pytest
 
@@ -18,17 +20,37 @@ from alder.persistence.errors import (
 from alder.persistence.query import TimestampRange, timestamp_key
 
 
-class DocumentClientContract:
-    """Tests each document client must pass."""
+class DirectOperations(Protocol):
+    """Document operations exercised before query support is complete."""
 
-    def test_missing_document(self, client: DocumentClient) -> None:
+    def check(self, document_id: str) -> bool:
+        """Check document existence."""
+        ...
+
+    def get(self, document_id: str) -> Document:
+        """Retrieve one document."""
+        ...
+
+    def fetch(self, document_ids: Sequence[str]) -> list[Document]:
+        """Retrieve documents in input order."""
+        ...
+
+    def put(self, document: Document) -> Document:
+        """Create or replace a document."""
+        ...
+
+
+class DirectOperationsContract:
+    """Shared direct document operation cases."""
+
+    def test_missing_document(self, client: DirectOperations) -> None:
         """R-BICEP: Error."""
         assert client.check("activity-missing") is False
         with pytest.raises(DocumentNotFoundError) as error:
             client.get("activity-missing")
         assert error.value.document_id == "activity-missing"
 
-    def test_create_and_retrieve(self, client: DocumentClient) -> None:
+    def test_create_and_retrieve(self, client: DirectOperations) -> None:
         """R-BICEP: Right."""
         incoming = Document("activity-1", {"name": "Reset kitchen"})
         created = client.put(incoming)
@@ -40,7 +62,7 @@ class DocumentClientContract:
         assert created.revision
         assert client.get(incoming.document_id) == created
 
-    def test_duplicate_creation(self, client: DocumentClient) -> None:
+    def test_duplicate_creation(self, client: DirectOperations) -> None:
         """R-BICEP: Error."""
         incoming = Document("activity-1", {"name": "Kitchen"})
         created = client.put(incoming)
@@ -49,7 +71,7 @@ class DocumentClientContract:
         assert error.value.document_id == incoming.document_id
         assert client.get(incoming.document_id) == created
 
-    def test_replace_with_revision(self, client: DocumentClient) -> None:
+    def test_replace_with_revision(self, client: DirectOperations) -> None:
         """R-BICEP: Right."""
         original = client.put(
             Document("activity-1", {"name": "Kitchen", "active": True})
@@ -64,7 +86,7 @@ class DocumentClientContract:
         assert incoming.revision == original.revision
         assert client.get(original.document_id) == updated
 
-    def test_stale_revision(self, client: DocumentClient) -> None:
+    def test_stale_revision(self, client: DirectOperations) -> None:
         """R-BICEP: Error."""
         original = client.put(Document("activity-1", {"name": "Kitchen"}))
         other_reader = client.get(original.document_id)
@@ -74,18 +96,20 @@ class DocumentClientContract:
         assert error.value.document_id == original.document_id
         assert client.get(original.document_id) == updated
 
-    def test_update_of_missing_document(self, client: DocumentClient) -> None:
+    def test_update_of_missing_document(self, client: DirectOperations) -> None:
         """R-BICEP: Error."""
         with pytest.raises(DocumentConflictError) as error:
             client.put(Document("activity-missing", {}, "opaque"))
         assert error.value.document_id == "activity-missing"
         assert client.check("activity-missing") is False
 
-    def test_fetch_empty(self, client: DocumentClient) -> None:
+    def test_fetch_empty(self, client: DirectOperations) -> None:
         """R-BICEP: Boundary."""
         assert client.fetch([]) == []
 
-    def test_fetch_order_and_repetitions(self, client: DocumentClient) -> None:
+    def test_fetch_order_and_repetitions(
+        self, client: DirectOperations
+    ) -> None:
         """R-BICEP: Boundary."""
         first = client.put(Document("activity-1", {"name": "Kitchen"}))
         second = client.put(Document("activity-2", {"name": "Hall"}))
@@ -93,12 +117,66 @@ class DocumentClientContract:
             [second.document_id, first.document_id, second.document_id]
         ) == [second, first, second]
 
-    def test_fetch_missing(self, client: DocumentClient) -> None:
+    def test_fetch_missing(self, client: DirectOperations) -> None:
         """R-BICEP: Error."""
         client.put(Document("activity-1", {}))
         with pytest.raises(DocumentNotFoundError) as error:
             client.fetch(["activity-1", "absent-1", "absent-2"])
         assert error.value.document_id == "absent-1"
+
+    def test_write_isolation(self, client: DirectOperations) -> None:
+        """R-BICEP: Right."""
+        incoming = Document("activity-1", {"items": ["original"]})
+        stored = client.put(incoming)
+        incoming_items = incoming.data["items"]
+        stored_items = stored.data["items"]
+        assert isinstance(incoming_items, list)
+        assert isinstance(stored_items, list)
+        incoming_items.append("changed")
+        stored_items.append("also changed")
+        assert client.get(incoming.document_id).data == {"items": ["original"]}
+
+    def test_get_isolation(self, client: DirectOperations) -> None:
+        """R-BICEP: Right."""
+        original = client.put(
+            Document("activity-1", {"type": "activity", "items": ["original"]})
+        )
+        document = client.get(original.document_id)
+        items = document.data["items"]
+        assert isinstance(items, list)
+        items.append("caller change")
+        assert client.get(original.document_id).data == {
+            "type": "activity",
+            "items": ["original"],
+        }
+
+    def test_fetch_isolation(self, client: DirectOperations) -> None:
+        """R-BICEP: Right."""
+        original = client.put(
+            Document("activity-1", {"type": "activity", "items": ["original"]})
+        )
+        document = client.fetch([original.document_id])[0]
+        items = document.data["items"]
+        assert isinstance(items, list)
+        items.append("caller change")
+        assert client.get(original.document_id).data == {
+            "type": "activity",
+            "items": ["original"],
+        }
+
+    def test_repeated_fetch_isolation(self, client: DirectOperations) -> None:
+        """R-BICEP: Boundary."""
+        stored = client.put(Document("activity-1", {"items": ["original"]}))
+        first, second = client.fetch([stored.document_id, stored.document_id])
+        first_items = first.data["items"]
+        assert isinstance(first_items, list)
+        first_items.append("changed")
+        assert second.data == {"items": ["original"]}
+        assert client.get(stored.document_id).data == {"items": ["original"]}
+
+
+class DocumentClientContract(DirectOperationsContract):
+    """The complete document client contract, including queries."""
 
     def test_query_exact_match(self, client: DocumentClient) -> None:
         """R-BICEP: Right."""
@@ -142,46 +220,6 @@ class DocumentClientContract:
         with pytest.raises(ValueError, match=r".+"):
             client.query(match)
 
-    def test_write_isolation(self, client: DocumentClient) -> None:
-        """R-BICEP: Right."""
-        incoming = Document("activity-1", {"items": ["original"]})
-        stored = client.put(incoming)
-        incoming_items = incoming.data["items"]
-        stored_items = stored.data["items"]
-        assert isinstance(incoming_items, list)
-        assert isinstance(stored_items, list)
-        incoming_items.append("changed")
-        stored_items.append("also changed")
-        assert client.get(incoming.document_id).data == {"items": ["original"]}
-
-    def test_get_isolation(self, client: DocumentClient) -> None:
-        """R-BICEP: Right."""
-        original = client.put(
-            Document("activity-1", {"type": "activity", "items": ["original"]})
-        )
-        document = client.get(original.document_id)
-        items = document.data["items"]
-        assert isinstance(items, list)
-        items.append("caller change")
-        assert client.get(original.document_id).data == {
-            "type": "activity",
-            "items": ["original"],
-        }
-
-    def test_fetch_isolation(self, client: DocumentClient) -> None:
-        """R-BICEP: Right."""
-        original = client.put(
-            Document("activity-1", {"type": "activity", "items": ["original"]})
-        )
-        document = client.fetch([original.document_id])[0]
-        items = document.data["items"]
-        assert isinstance(items, list)
-        items.append("caller change")
-        assert client.get(original.document_id).data == {
-            "type": "activity",
-            "items": ["original"],
-        }
-
     def test_query_isolation(self, client: DocumentClient) -> None:
         """R-BICEP: Right."""
         original = client.put(
@@ -195,16 +233,6 @@ class DocumentClientContract:
             "type": "activity",
             "items": ["original"],
         }
-
-    def test_repeated_fetch_isolation(self, client: DocumentClient) -> None:
-        """R-BICEP: Boundary."""
-        stored = client.put(Document("activity-1", {"items": ["original"]}))
-        first, second = client.fetch([stored.document_id, stored.document_id])
-        first_items = first.data["items"]
-        assert isinstance(first_items, list)
-        first_items.append("changed")
-        assert second.data == {"items": ["original"]}
-        assert client.get(stored.document_id).data == {"items": ["original"]}
 
     def test_query_reflects_replacement(self, client: DocumentClient) -> None:
         """R-BICEP: Right."""
