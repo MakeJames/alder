@@ -2,6 +2,7 @@
 
 import asyncio
 import signal
+from contextlib import nullcontext
 
 import pytest
 from pytest_mock import MockerFixture
@@ -101,7 +102,7 @@ def test_serve_once(mocker: MockerFixture) -> None:
 
     factory = mocker.patch(
         "alder.scheduler.__main__.create_app",
-        return_value=scheduler,
+        return_value=nullcontext(scheduler),
     )
 
     async def evaluate() -> None:
@@ -147,7 +148,7 @@ def test_serve_continuously(
 
     factory = mocker.patch(
         "alder.scheduler.__main__.create_app",
-        return_value=scheduler,
+        return_value=nullcontext(scheduler),
     )
 
     if fails:

@@ -2,6 +2,8 @@
 
 import asyncio
 
+from alder.persistence import Persistence
+from alder.persistence.memory import InMemoryDocumentClient
 from alder.scheduler.scheduler import Scheduler
 from alder.settings import AppSettings
 
@@ -10,7 +12,10 @@ def test_run_once() -> None:
     """A single evaluation cycle completes."""
 
     async def evaluate() -> None:
-        scheduler = Scheduler(settings=AppSettings())
+        scheduler = Scheduler(
+            settings=AppSettings(),
+            db=Persistence(InMemoryDocumentClient()),
+        )
 
         await asyncio.wait_for(
             scheduler.run_once(),
@@ -24,7 +29,10 @@ def test_scheduler_lifecycle() -> None:
     """The scheduler runs until shutdown is requested."""
 
     async def evaluate() -> None:
-        scheduler = Scheduler(settings=AppSettings())
+        scheduler = Scheduler(
+            settings=AppSettings(),
+            db=Persistence(InMemoryDocumentClient()),
+        )
         task = asyncio.create_task(scheduler.run())
 
         try:

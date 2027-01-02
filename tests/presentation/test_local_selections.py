@@ -7,6 +7,7 @@ from unittest.mock import Mock, call
 import pytest
 from pydantic import ValidationError
 
+from alder.persistence import Persistence
 from alder.persistence.client import DocumentClient
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.presentation.hydration import hydrate_home
@@ -53,7 +54,7 @@ def test_fixture_home_selection(
     }
 
     recorded_client = Mock(spec=DocumentClient, wraps=client)
-    view = hydrate_home(recorded_client, selection)
+    view = hydrate_home(Persistence(recorded_client), selection)
 
     assert view.household == HouseholdSummary(
         expected_household.household_id,
@@ -125,7 +126,9 @@ def test_fixture_empty_selection(client: DocumentClient) -> None:
     household_id = home_selections()[0].household_id
     recorded_client = Mock(spec=DocumentClient, wraps=client)
 
-    view = hydrate_home(recorded_client, HomeSelection(household_id))
+    view = hydrate_home(
+        Persistence(recorded_client), HomeSelection(household_id)
+    )
 
     assert view.household.household_id == household_id
     assert view.activities == ()

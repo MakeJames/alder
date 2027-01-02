@@ -1,7 +1,6 @@
 """Hydrate presentation models from selected domain records."""
 
-from alder.persistence.client import DocumentClient
-from alder.persistence.stores import ActivityStore, HouseholdStore, SpaceStore
+from alder.persistence import Persistence
 from alder.presentation.models import (
     ActivitySummary,
     HomeSelection,
@@ -11,11 +10,13 @@ from alder.presentation.models import (
 )
 
 
-def hydrate_home(client: DocumentClient, selection: HomeSelection) -> HomeView:
+def hydrate_home(
+    persistence: Persistence, selection: HomeSelection
+) -> HomeView:
     """Retrieve only the household and records selected for its home view.
 
     Args:
-        client: The injected document client.
+        persistence: The runtime persistence instance.
         selection: A selection supplied by the application for a household
             the caller may access. Duplicate activity identifiers are
             collapsed in first-occurrence order.
@@ -25,21 +26,20 @@ def hydrate_home(client: DocumentClient, selection: HomeSelection) -> HomeView:
         An empty activity selection returns an empty activity tuple.
 
     Raises:
+        ValueError: If the selected household identifier is invalid.
         DocumentNotFoundError: If a required record is absent
             or belongs to another household.
         DocumentMappingError: If a stored record is invalid.
         DocumentTransportError: If communication with the provider fails.
 
     """
-    household = HouseholdStore(client).get(selection.household_id).model
+    scoped = persistence.household(selection.household_id)
+    household = scoped.household.model
     activity_ids = tuple(dict.fromkeys(selection.activity_ids))
     activities = []
     if activity_ids:
         activities = [
-            stored.model
-            for stored in ActivityStore(client, household.household_id).fetch(
-                activity_ids
-            )
+            stored.model for stored in scoped.activities.fetch(activity_ids)
         ]
     space_ids = tuple(
         dict.fromkeys(
@@ -55,9 +55,7 @@ def hydrate_home(client: DocumentClient, selection: HomeSelection) -> HomeView:
                 space_id=stored.model.space_id,
                 display_name=stored.model.display_name,
             )
-            for stored in SpaceStore(client, household.household_id).fetch(
-                space_ids
-            )
+            for stored in scoped.spaces.fetch(space_ids)
         }
 
     return HomeView(

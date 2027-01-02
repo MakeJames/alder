@@ -45,43 +45,46 @@ to resolve and validate the supplied domain records.
 Its `documents()` method maps every domain record
 to a fresh document for seeding a client.
 
-For example, seed a development document client:
+Set the following in the development `.env` file:
 
-```python
-from alder.persistence.memory import InMemoryDocumentClient
-from alder.persistence.fixtures import load_fixtures
-from alder.persistence.stores import (
-    HouseholdStore,
-    CalendarStore,
-    MembershipStore,
-)
-from local_data import HOUSEHOLDS, UNASSIGNED_MEMBERS
-
-fixtures = load_fixtures(HOUSEHOLDS, UNASSIGNED_MEMBERS)
-client = InMemoryDocumentClient(fixtures.documents())
-
-households = HouseholdStore(client).list()
-household_id = households[0].model.household_id
-calendar = CalendarStore(client, household_id).list()
-memberships = MembershipStore(client, household_id).list()
+```dotenv
+ALDER_DB=memory
+ALDER_DB_FIXTURES=local
 ```
 
+Start the web and scheduler runtimes with `uv run just dev`.
+Each runtime opens its own in-memory database
+and seeds the fixture documents once at startup.
+Writes are local to that process and disappear on restart.
 
-Explore the household visibility of a fixture member at the evaluation time:
+The default `ALDER_DB_FIXTURES=none` starts an empty database.
+The local fixture source is available from the development checkout;
+it is not included in the installed Alder wheel.
+
+Explore the seeded records using the same persistence factory:
 
 ```python
 from datetime import datetime
+from alder.persistence import FixtureSource, PersistenceConfig, open_persistence
 from alder.persistence.fixtures import fixture_id
-from alder.persistence.stores import MemberStore
 from local_data import DATE_BASE_LINE
 
-member_id = fixture_id("member", "lurch")
-context = MemberStore(client).context(
-    member_id, at=datetime.fromisoformat(DATE_BASE_LINE)
-)
-visible_households = context.household_ids
+config = PersistenceConfig(fixtures=FixtureSource.LOCAL)
+with open_persistence(config) as db:
+    households = db.households.list()
+    household_id = households[0].model.household_id
+    home = db.household(household_id)
+    calendar = home.calendar.list()
+    memberships = home.memberships.list()
+
+    member_id = fixture_id("member", "lurch")
+    context = db.members.context(
+        member_id, at=datetime.fromisoformat(DATE_BASE_LINE)
+    )
+    visible_households = context.household_ids
 ```
 
-The context describes membership at the supplied time.
 For web requests, resolve the member ID from a verified authentication identity
 and establish household scope before reading or writing household records.
+The member context describes membership at an evaluation time.
+Authentication and access enforcement remain separate work.

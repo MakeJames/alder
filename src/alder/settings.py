@@ -6,6 +6,11 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from alder.logging import LogFormat, LogLevel
+from alder.persistence import (
+    FixtureSource,
+    PersistenceBackend,
+    PersistenceConfig,
+)
 
 
 class AppSettings(BaseSettings):
@@ -23,6 +28,15 @@ class AppSettings(BaseSettings):
     # Logging
     log_level: LogLevel = "INFO"
     log_format: LogFormat = "text"
+
+    # Persistence
+    db: PersistenceBackend = PersistenceBackend.MEMORY
+    db_fixtures: FixtureSource = FixtureSource.NONE
+
+    @property
+    def db_config(self) -> PersistenceConfig:
+        """Return provider configuration independent of environment parsing."""
+        return PersistenceConfig(backend=self.db, fixtures=self.db_fixtures)
 
     model_config = SettingsConfigDict(
         env_prefix="ALDER_",

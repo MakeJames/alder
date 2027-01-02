@@ -1,18 +1,21 @@
 """Contains the FastAPI application instance and configuration."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from alder.persistence import open_persistence
 from alder.settings import AppSettings
 from alder.web.routers import router
 
 
 def create_app(*, settings: AppSettings | None = None) -> FastAPI:
-    """Create and configures the FastAPI application instance.
+    """Create the FastAPI application and configure its startup lifespan.
 
-    This function initialises the FastAPI application.
+    The lifespan initialises persistence once for each runtime.
     By default, it disables the automatic documentation endpoints,
     and mounts the static files and JavaScript directories.
 
@@ -33,7 +36,19 @@ def create_app(*, settings: AppSettings | None = None) -> FastAPI:
     if settings is None:
         settings = AppSettings()
 
+    config = settings.db_config
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        with open_persistence(config) as persistence:
+            application.state.db = persistence
+            try:
+                yield
+            finally:
+                del application.state.db
+
     app = FastAPI(
+        lifespan=lifespan,
         title=settings.title,
         version=settings.version,
         docs_url=None,

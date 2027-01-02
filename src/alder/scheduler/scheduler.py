@@ -4,6 +4,7 @@ import asyncio
 
 import structlog
 
+from alder.persistence import Persistence
 from alder.settings import AppSettings
 
 log = structlog.get_logger(__name__)
@@ -12,8 +13,9 @@ log = structlog.get_logger(__name__)
 class Scheduler:
     """Manage the Alder Scheduler runtime lifecycle.
 
-    Args:
-        settings (AppSettings): The application settings.
+    Attributes:
+        settings: The application settings.
+        db: The runtime's persistence instance.
 
     Methods:
         run_once: Execute a single evaluation cycle.
@@ -22,10 +24,17 @@ class Scheduler:
 
     """
 
-    def __init__(self, settings: AppSettings) -> None:
-        """Initialize the Scheduler runtime."""
+    def __init__(self, settings: AppSettings, db: Persistence) -> None:
+        """Initialise the scheduler runtime.
+
+        Args:
+            settings: The application settings.
+            db: Persistence initialised for this runtime.
+
+        """
         log.info("Starting Alder Scheduler runtime.")
         self.settings = settings
+        self.db = db
         self._stop_event = asyncio.Event()
 
     async def run_once(self) -> None:
