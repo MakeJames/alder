@@ -11,6 +11,7 @@ dependencies = [
     "click>=8.5.1",
     "email-validator>=2.4.0",
     "fastapi>=0.168.4",
+    "httpx2>=2.18.2",
     "jinja2>=3.1.6",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -32,7 +33,6 @@ lint = [
 ]
 test = [
     "freezegun>=1.5.5",
-    "httpx2>=2.18.2",
     "pytest>=9.2.0",
     "pytest-codspeed>=5.1.0",
     "pytest-cov>=7.1.0",
@@ -40,7 +40,8 @@ test = [
 ]
 
 [tool.pytest]
-addopts = ["--lf", "--cov=alder", "--cov-report=term-missing"]
+addopts = ["--lf", "--cov=alder", "--cov-report=term-missing", "-m", "not integration"]
+markers = ["integration: tests requiring a disposable CouchDB service"]
 testpaths = ["tests",]
 python_files = ["test_*.py",]
 
