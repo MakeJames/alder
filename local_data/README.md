@@ -65,3 +65,23 @@ household_id = households[0].model.household_id
 calendar = CalendarStore(client, household_id).list()
 memberships = MembershipStore(client, household_id).list()
 ```
+
+
+Explore the household visibility of a fixture member at the evaluation time:
+
+```python
+from datetime import datetime
+from alder.persistence.fixtures import fixture_id
+from alder.persistence.stores import MemberStore
+from local_data import DATE_BASE_LINE
+
+member_id = fixture_id("member", "lurch")
+context = MemberStore(client).context(
+    member_id, at=datetime.fromisoformat(DATE_BASE_LINE)
+)
+visible_households = context.household_ids
+```
+
+The context describes membership at the supplied time.
+For web requests, resolve the member ID from a verified authentication identity
+and establish household scope before reading or writing household records.

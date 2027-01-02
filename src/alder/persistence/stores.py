@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 import structlog
 from pydantic import BaseModel
@@ -9,7 +10,8 @@ from pydantic import BaseModel
 from alder.domain.activity import Activity
 from alder.domain.calendar import CalendarEntry
 from alder.domain.household import Household, Space
-from alder.domain.membership import Member, Membership
+from alder.domain.identifier import IdentifierNamespace, validate_identifier
+from alder.domain.membership import Member, MemberContext, Membership
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
 from alder.persistence.errors import (
@@ -26,6 +28,7 @@ from alder.persistence.mapping import (
     DocumentMapper,
     DocumentMappingError,
 )
+from alder.utils import as_utc
 
 log = structlog.get_logger(__name__)
 
@@ -176,6 +179,66 @@ class MemberStore(_ModelStore[Member]):
 
         """
         super().__init__(client, MEMBER_MAPPER)
+
+    def memberships(self, member_id: str) -> list[Stored[Membership]]:
+        """Retrieve membership history across the member's households.
+
+        Args:
+            member_id: The internal member identifier.
+
+        Returns:
+            Membership records and revisions in unspecified order.
+
+        Raises:
+            ValueError: If the member identifier is invalid.
+            DocumentNotFoundError: If the member is absent or a result is
+                outside the member's scope.
+            DocumentMappingError: If a stored record is invalid.
+            DocumentTransportError: If communication with the provider fails.
+
+        """
+        validate_identifier(member_id, IdentifierNamespace.MEMBER)
+        if self.get(member_id).model.member_id != member_id:
+            log.warning("Member outside requested scope", operation="read")
+            raise DocumentNotFoundError(member_id)
+        reader = _ModelStore(self._client, MEMBERSHIP_MAPPER)
+        records = []
+        for document in self._client.query(
+            {"type": "membership", "member_id": member_id}
+        ):
+            if document.data.get("member_id") != member_id:
+                log.warning("Membership outside member scope", operation="read")
+                raise DocumentNotFoundError(document.document_id)
+            records.append(reader._read(document))
+        return records
+
+    def context(self, member_id: str, *, at: datetime) -> MemberContext:
+        """Resolve household visibility for a known member.
+
+        The caller establishes the authenticated member identity.
+        The context describes membership at the requested time.
+
+        Args:
+            member_id: The internal member identifier.
+            at: The inclusive evaluation timestamp, with timezone.
+
+        Returns:
+            The member's active household identifiers and evaluation time.
+
+        Raises:
+            ValueError: If the member identifier or evaluation time is invalid.
+            DocumentNotFoundError: If the member is absent or a result lies
+                outside the member's scope.
+            DocumentMappingError: If a stored record is invalid.
+            DocumentTransportError: If communication with the provider fails.
+
+        """
+        at = as_utc(at)
+        return MemberContext.from_memberships(
+            member_id,
+            (stored.model for stored in self.memberships(member_id)),
+            at=at,
+        )
 
 
 class _HouseholdScopedStore[
