@@ -153,6 +153,7 @@ def logging_config(
             },
         },
         "handlers": {
+            "discard": {"class": "logging.NullHandler"},
             "stdout": {
                 "class": "logging.StreamHandler",
                 "formatter": "structured",
@@ -165,17 +166,27 @@ def logging_config(
             "level": level,
         },
         "loggers": {
-            name: {
-                "handlers": [],
-                "level": "NOTSET",
-                "propagate": True,
-            }
-            for name in (
-                "uvicorn",
-                "uvicorn.error",
-                "uvicorn.access",
-                "fastapi",
-            )
+            **{
+                name: {
+                    "handlers": [],
+                    "level": "NOTSET",
+                    "propagate": True,
+                }
+                for name in (
+                    "uvicorn",
+                    "uvicorn.error",
+                    "uvicorn.access",
+                    "fastapi",
+                )
+            },
+            **{
+                name: {
+                    "handlers": ["discard"],
+                    "level": "NOTSET",
+                    "propagate": False,
+                }
+                for name in ("httpx2", "httpcore2")
+            },
         },
     }
 

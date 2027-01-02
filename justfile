@@ -76,4 +76,7 @@ format:
 test:
     uv run pytest
 
+test-integration:
+    uv run --locked --all-groups pytest -o addopts= -m integration --strict-markers tests/integration
+
 verify: check test
