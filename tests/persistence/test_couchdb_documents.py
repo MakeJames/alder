@@ -301,13 +301,20 @@ def test_put_create() -> None:
 def test_put_replace() -> None:
     """R-BICEP: Right."""
     handler = Mock(
-        return_value=httpx2.Response(
-            201, json={"ok": True, "id": IDENTIFIER, "rev": "2-after"}
-        )
+        side_effect=[
+            httpx2.Response(200),
+            httpx2.Response(
+                201, json={"ok": True, "id": IDENTIFIER, "rev": "2-after"}
+            ),
+        ]
     )
     incoming = Document(IDENTIFIER, {"name": "Changed"}, REVISION)
     with connection_for(handler) as client:
         updated = client.put(incoming)
+    assert [call.args[0].method for call in handler.call_args_list] == [
+        "HEAD",
+        "PUT",
+    ]
     assert json.loads(handler.call_args.args[0].content) == {
         "_id": IDENTIFIER,
         "_rev": REVISION,
@@ -316,17 +323,31 @@ def test_put_replace() -> None:
     assert updated == replace(incoming, revision="2-after")
 
 
-@pytest.mark.parametrize("revision", [None, REVISION])
-def test_put_conflict(revision: str | None) -> None:
+def test_put_create_conflict() -> None:
     """R-BICEP: Error."""
     handler = Mock(return_value=httpx2.Response(409))
     with (
         connection_for(handler) as client,
         pytest.raises(DocumentConflictError) as error,
     ):
-        client.put(Document(IDENTIFIER, {}, revision))
+        client.put(Document(IDENTIFIER, {}))
     assert error.value.document_id == IDENTIFIER
     handler.assert_called_once()
+
+
+def test_put_replace_conflict() -> None:
+    """R-BICEP: Error."""
+    handler = Mock(side_effect=[httpx2.Response(200), httpx2.Response(409)])
+    with (
+        connection_for(handler) as client,
+        pytest.raises(DocumentConflictError) as error,
+    ):
+        client.put(Document(IDENTIFIER, {}, REVISION))
+    assert error.value.document_id == IDENTIFIER
+    assert [call.args[0].method for call in handler.call_args_list] == [
+        "HEAD",
+        "PUT",
+    ]
 
 
 def test_put_invalid_revision_is_conflict() -> None:
@@ -354,6 +375,11 @@ def test_put_missing_document_is_conflict() -> None:
     ):
         client.put(Document(IDENTIFIER, {}, REVISION))
 
+    assert [call.args[0].method for call in handler.call_args_list] == [
+        "HEAD",
+        "GET",
+    ]
+
 
 @pytest.mark.parametrize("status", [202, 400, 401, 403, 404, 500, 503])
 def test_unconfirmed_write_is_provider_error(status: int) -> None:
@@ -378,18 +404,28 @@ def test_unconfirmed_write_is_provider_error(status: int) -> None:
 )
 def test_invalid_write_confirmation(payload: dict) -> None:
     """R-BICEP: Error."""
-    handler = Mock(return_value=httpx2.Response(201, json=payload))
+    handler = Mock(
+        side_effect=[httpx2.Response(200), httpx2.Response(201, json=payload)]
+    )
     with (
         connection_for(handler) as client,
         pytest.raises(DocumentTransportError, match="response invalid"),
     ):
         client.put(Document(IDENTIFIER, {}, REVISION))
-    handler.assert_called_once()
+    assert [call.args[0].method for call in handler.call_args_list] == [
+        "HEAD",
+        "PUT",
+    ]
 
 
 def test_write_response_lost_is_not_retried() -> None:
     """R-BICEP: Error."""
-    handler = Mock(side_effect=httpx2.ReadTimeout("private-transport-error"))
+    handler = Mock(
+        side_effect=[
+            httpx2.Response(200),
+            httpx2.ReadTimeout("private-transport-error"),
+        ]
+    )
     with (
         capture_logs() as logs,
         connection_for(handler) as client,
@@ -398,7 +434,10 @@ def test_write_response_lost_is_not_retried() -> None:
         client.put(
             Document(IDENTIFIER, {"private": "private-payload"}, REVISION)
         )
-    handler.assert_called_once()
+    assert [call.args[0].method for call in handler.call_args_list] == [
+        "HEAD",
+        "PUT",
+    ]
     for secret in (
         IDENTIFIER,
         REVISION,
@@ -453,3 +492,24 @@ def test_missing_database_on_replacement() -> None:
         pytest.raises(DocumentTransportError),
     ):
         client.put(Document(IDENTIFIER, {}, REVISION))
+
+
+def test_document_disappears_after_replacement_guard() -> None:
+    """R-BICEP: Error."""
+    handler = Mock(
+        side_effect=[
+            httpx2.Response(200),
+            httpx2.Response(404),
+            httpx2.Response(200, json={"db_name": DATABASE}),
+        ]
+    )
+    with (
+        connection_for(handler) as client,
+        pytest.raises(DocumentConflictError),
+    ):
+        client.put(Document(IDENTIFIER, {}, REVISION))
+    assert [call.args[0].method for call in handler.call_args_list] == [
+        "HEAD",
+        "PUT",
+        "GET",
+    ]

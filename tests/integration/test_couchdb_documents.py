@@ -142,3 +142,28 @@ def test_update_missing_document_with_valid_revision(
         with pytest.raises(DocumentConflictError):
             client.put(Document("missing", {}, existing.revision))
         assert not client.check("missing")
+
+
+def test_deletion_between_guard_and_replacement(
+    couchdb_admin: httpx2.Client,
+    couchdb_member: CouchDBConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R-BICEP: Error."""
+    with open_couchdb(couchdb_member) as client:
+        original = client.put(Document("record", {}))
+        exists = client._exists
+
+        def delete_after_guard(path: str, operation: str) -> tuple[bool, float]:
+            result = exists(path, operation)
+            couchdb_admin.delete(
+                f"{couchdb_member.database}/record",
+                params={"rev": original.revision},
+            ).raise_for_status()
+            return result
+
+        with monkeypatch.context() as patch:
+            patch.setattr(client, "_exists", delete_after_guard)
+            with pytest.raises(DocumentConflictError):
+                client.put(replace(original, data={"name": "Changed"}))
+        assert not client.check(original.document_id)
