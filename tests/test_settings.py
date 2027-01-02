@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from alder.persistence import FixtureSource, PersistenceBackend
 from alder.settings import AppSettings
 
 
@@ -212,4 +213,34 @@ def test_app_settings_with_invalid_host_port_env_vars(
     monkeypatch.setenv("ALDER_PORT", str(port))
 
     with pytest.raises(ValidationError):
+        AppSettings()
+
+
+def test_database_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-BICEP: Right."""
+    monkeypatch.setenv("ALDER_DB", "memory")
+    monkeypatch.setenv("ALDER_DB_FIXTURES", "local")
+    config = AppSettings().db_config
+    assert config.backend == PersistenceBackend.MEMORY
+    assert config.fixtures == FixtureSource.LOCAL
+
+
+def test_database_environment_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-BICEP: Boundary."""
+    monkeypatch.delenv("ALDER_DB", raising=False)
+    monkeypatch.delenv("ALDER_DB_FIXTURES", raising=False)
+    config = AppSettings().db_config
+    assert config.backend == PersistenceBackend.MEMORY
+    assert config.fixtures == FixtureSource.NONE
+
+
+@pytest.mark.parametrize("variable", ["ALDER_DB", "ALDER_DB_FIXTURES"])
+def test_invalid_database_environment(
+    monkeypatch: pytest.MonkeyPatch, variable: str
+) -> None:
+    """R-BICEP: Error."""
+    monkeypatch.setenv(variable, "unsupported")
+    with pytest.raises(
+        ValidationError, match=variable.removeprefix("ALDER_").lower()
+    ):
         AppSettings()

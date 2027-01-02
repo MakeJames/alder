@@ -1,10 +1,16 @@
 """Test the main.py module."""
 
-from fastapi import status
+from typing import Annotated
+
+import pytest
+from fastapi import Depends, status
 from fastapi.testclient import TestClient
 
+from alder.domain.household import Household
+from alder.persistence import FixtureSource, Persistence
 from alder.settings import AppSettings
 from alder.web.app import create_app
+from alder.web.dependencies import get_db
 
 
 def test_root_endpoint(session_client: TestClient) -> None:
@@ -46,3 +52,38 @@ def test_health_endpoint(session_client: TestClient) -> None:
     response = session_client.get("/health")
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == {"status": "ok"}
+
+
+def test_web_database_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-BICEP: Right."""
+    monkeypatch.setenv("ALDER_DB", "memory")
+    monkeypatch.setenv("ALDER_DB_FIXTURES", "local")
+    app = create_app()
+
+    @app.get("/test-db")
+    def read_db(db: Annotated[Persistence, Depends(get_db)]) -> list[str]:
+        return sorted(row.model.name for row in db.households.list())
+
+    assert not hasattr(app.state, "db")
+    with TestClient(app) as client:
+        first = app.state.db
+        response = client.get("/test-db")
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == [
+            "Bathhouse",
+            "The Addams Family",
+            "The Healer Family",
+            "The Potts",
+        ]
+        client.get("/test-db")
+        assert app.state.db is first
+    assert not hasattr(app.state, "db")
+
+
+def test_web_restarts_with_fresh_database() -> None:
+    """R-BICEP: Boundary."""
+    app = create_app(settings=AppSettings(db_fixtures=FixtureSource.NONE))
+    with TestClient(app):
+        app.state.db.households.put(Household.create(name="Temporary"))
+    with TestClient(app):
+        assert app.state.db.households.list() == []

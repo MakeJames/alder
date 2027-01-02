@@ -15,25 +15,21 @@ async def serve(
     once: bool,
 ) -> None:
     """Run the configured scheduler."""
-    app = create_app(
-        settings=settings,
-        log_level=log_level,
-    )
+    with create_app(settings=settings, log_level=log_level) as app:
+        if once:
+            await app.run_once()
+            return
 
-    if once:
-        await app.run_once()
-        return
+        loop = asyncio.get_running_loop()
 
-    loop = asyncio.get_running_loop()
-
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, app.stop)
-
-    try:
-        await app.run()
-    finally:
         for sig in (signal.SIGTERM, signal.SIGINT):
-            loop.remove_signal_handler(sig)
+            loop.add_signal_handler(sig, app.stop)
+
+        try:
+            await app.run()
+        finally:
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                loop.remove_signal_handler(sig)
 
 
 def main() -> None:
