@@ -511,3 +511,61 @@ class DomainStoreContract(EventJournalContract):
         assert store.list() == []
         with pytest.raises(DocumentNotFoundError):
             store.get(event.membership_id)
+
+    def test_member_membership_history(self, client: DocumentClient) -> None:
+        """R-BICEP: Right."""
+        home = _household(client)
+        other = _household(client, sample_id("household-2"))
+        members = MemberStore(client)
+        member = members.put(Member.create(name="Person")).model
+        other_member = members.put(Member.create(name="Other")).model
+        first = MembershipStore(client, home).put(
+            _membership(home, member.member_id)
+        )
+        second = MembershipStore(client, other).put(
+            _membership(other, member.member_id)
+        )
+        MembershipStore(client, other).put(
+            _membership(other, other_member.member_id)
+        )
+        history = members.memberships(member.member_id)
+        assert {record.model.membership_id for record in history} == {
+            first.model.membership_id,
+            second.model.membership_id,
+        }
+
+    def test_member_visibility(self, client: DocumentClient) -> None:
+        """R-BICEP: Right."""
+        home = _household(client)
+        other = _household(client, sample_id("household-2"))
+        members = MemberStore(client)
+        member = members.put(Member.create(name="Person")).model
+        other_member = members.put(Member.create(name="Other")).model
+        first = MembershipStore(client, home).put(
+            _membership(home, member.member_id)
+        )
+        MembershipStore(client, other).put(
+            _membership(other, other_member.member_id)
+        )
+        context = members.context(member.member_id, at=first.model.event_date)
+        assert context.member_id == member.member_id
+        assert context.household_ids == {home}
+
+    def test_member_visibility_no_membership(
+        self, client: DocumentClient
+    ) -> None:
+        """R-BICEP: Boundary."""
+        members = MemberStore(client)
+        member = members.put(Member.create(name="Person")).model
+        assert not members.context(
+            member.member_id, at=datetime(2027, 1, 1, tzinfo=UTC)
+        ).household_ids
+
+    def test_member_visibility_unknown_member(
+        self, client: DocumentClient
+    ) -> None:
+        """R-BICEP: Error."""
+        with pytest.raises(DocumentNotFoundError):
+            MemberStore(client).context(
+                sample_id("member-absent"), at=datetime(2027, 1, 1, tzinfo=UTC)
+            )

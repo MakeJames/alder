@@ -1,7 +1,10 @@
 """Test local domain fixture hydration."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
+import pytest
+
+from alder.persistence.fixtures import fixture_id
 from alder.persistence.journal import EventJournal
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.persistence.stores import (
@@ -128,3 +131,28 @@ def test_event_fixtures_store_utc_timestamps() -> None:
         if occurred is not None:
             assert isinstance(occurred, str)
             assert occurred.endswith("Z")
+
+
+@pytest.mark.parametrize(
+    ("member_key", "at", "expected"),
+    [
+        (
+            "wednesday",
+            "2025-09-01T13:14:59Z",
+            {fixture_id("household", "addams")},
+        ),
+        ("wednesday", "2025-09-01T13:15:00Z", set()),
+        ("lurch", "2025-11-03T16:20:00Z", set()),
+        ("lurch", "2026-02-16T19:05:00Z", {fixture_id("household", "addams")}),
+    ],
+)
+def test_fixture_member_visibility(
+    member_key: str, at: str, expected: set[str]
+) -> None:
+    """R-BICEP: Cross-check."""
+    client = InMemoryDocumentClient(domain_documents())
+    context = MemberStore(client).context(
+        fixture_id("member", member_key),
+        at=datetime.fromisoformat(at),
+    )
+    assert context.household_ids == expected
