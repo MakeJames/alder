@@ -29,6 +29,9 @@ Sensitive information should live outside of vc
 and are expected in `/etc/alder/alder.secrets` as `KEY=value` entries.
 Deployment preserves existing secrets and state.
 
+See the [CouchDB provisioning guide](docs/guides/couchdb-provisioning.md)
+for preparing a database and runtime accounts.
+
 Use `make upgrade`, `make rollback RELEASE=<version>`,
 or `make disable` to manage an installation.
 
