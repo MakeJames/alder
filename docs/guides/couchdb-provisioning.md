@@ -35,7 +35,7 @@ references.
 
 ## Create the database and accounts
 
-The following examples use Bash, curl and jq.
+The following examples use Bash, curl and jq in an interactive terminal.
 Run them as an administrator against a newly provisioned server,
 or adapt the names for an existing server.
 These shell variables are examples,
@@ -53,7 +53,11 @@ Use distinct database and account names for each deployment.
 Use lowercase letters, digits and hyphens in the example names.
 For local administration on the CouchDB host,
 `http://127.0.0.1:5984` is also acceptable.
-The curl commands prompt for the administrator's password.
+Curl prompts for the administrator's password on the terminal,
+leaving standard input available for JSON request bodies.
+For unattended provisioning,
+supply credentials through a protected curl configuration file
+managed by the deployment environment.
 
 Create the database:
 
@@ -141,6 +145,8 @@ and runtime integration are complete.
 
 Repeat these checks for both accounts,
 using their passwords rather than the administrator's.
+Database members can read the security object with `GET`;
+changing it with `PUT` requires administrative access.
 
 ```bash
 for account in "$WEB_USER" "$SCHEDULER_USER"; do
