@@ -590,22 +590,22 @@ HOUSEHOLD = {
             "occurred": "2026-12-30T08:30:00+10:00",
         },
     ],
-    "home_selection": {
-        "message": {
-            "heading": "Ready for the playdate?",
-            "body": "A little reset today could make "
-            "tomorrow's playdate easier.",
-        },
-        "activities": [
-            "reset-the-family-play-spaces",
-            "reset-the-kitchen-and-dining-room",
-        ],
-        "context": [
-            {
-                "title": "New Year playdate",
-                "description": "2 January 2027",
-                "reference": "calendar:new-year-playdate",
-            }
-        ],
+}
+
+HOME_SELECTION = {
+    "message": {
+        "heading": "Ready for the playdate?",
+        "body": "A little reset today could make tomorrow's playdate easier.",
     },
+    "activities": [
+        "reset-the-family-play-spaces",
+        "reset-the-kitchen-and-dining-room",
+    ],
+    "context": [
+        {
+            "title": "New Year playdate",
+            "description": "2 January 2027",
+            "reference": "calendar:new-year-playdate",
+        }
+    ],
 }
