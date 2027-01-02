@@ -17,9 +17,11 @@ from alder.domain.membership import Member, Membership
 from alder.persistence.document import Document
 from alder.persistence.mapping import (
     ACTIVITY_MAPPER,
+    CALENDAR_MAPPER,
     EVENT_MAPPER,
     HOUSEHOLD_MAPPER,
     MEMBER_MAPPER,
+    MEMBERSHIP_MAPPER,
     SPACE_MAPPER,
 )
 
@@ -81,7 +83,7 @@ class Fixtures:
     events: list[Event] = field(default_factory=list)
 
     def documents(self) -> list[Document]:
-        """Map domain objects supported by the document stores.
+        """Map the domain objects to their persisted documents.
 
         Returns:
             Fresh documents suitable for seeding a document client.
@@ -90,8 +92,10 @@ class Fixtures:
         return [
             *map(HOUSEHOLD_MAPPER.to_document, self.households),
             *map(MEMBER_MAPPER.to_document, self.members),
+            *map(MEMBERSHIP_MAPPER.to_document, self.memberships),
             *map(SPACE_MAPPER.to_document, self.spaces),
             *map(ACTIVITY_MAPPER.to_document, self.activities),
+            *map(CALENDAR_MAPPER.to_document, self.calendar_entries),
             *map(EVENT_MAPPER.to_document, self.events),
         ]
 
