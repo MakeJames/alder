@@ -2,7 +2,8 @@
 
 This directory contains one static definition per household,
 with members, memberships, spaces, activities, calendar entries,
-events and an optional home selection.
+and events.
+Optional home selections are separate literal definitions for presentation tests.
 Members without household membership are defined separately.
 
 Use readable, stable keys in place of document IDs.
@@ -38,19 +39,20 @@ Home selections use `activities` and typed context `reference` keys.
 Events and calendar entries require explicit creation timestamps.
 
 Run `uv run just test` to validate the fixture definitions.
-[The fixture loader](../scripts/fixture_loader.py) provides `load_fixtures()`
-to produce all domain models and home selections.
+[The fixture loader](../src/alder/persistence/fixtures.py) provides
+`load_fixtures(households, unassigned_members)`
+to resolve and validate the supplied domain records.
 Its `documents()` method maps the models supported by the existing stores
 to fresh documents for seeding a client.
 Membership and calendar documents can be added when their stores exist.
 
-For example, hydrate a home view against the committed fixtures:
+For example, seed a development document client:
 
 ```python
 from alder.persistence.memory import InMemoryDocumentClient
-from alder.presentation.hydration import hydrate_home
-from scripts.fixture_loader import domain_documents, home_selections
+from alder.persistence.fixtures import load_fixtures
+from local_data import HOUSEHOLDS, UNASSIGNED_MEMBERS
 
-client = InMemoryDocumentClient(domain_documents())
-view = hydrate_home(client, home_selections()[0])
+fixtures = load_fixtures(HOUSEHOLDS, UNASSIGNED_MEMBERS)
+client = InMemoryDocumentClient(fixtures.documents())
 ```

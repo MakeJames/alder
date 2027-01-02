@@ -464,19 +464,19 @@ HOUSEHOLD = {
             "occurred": None,
         },
     ],
-    "home_selection": {
-        "message": {
-            "heading": "A workshop demonstration tomorrow",
-            "body": "Make space for the next invention, "
-            "or choose a smaller task.",
-        },
-        "activities": ["restore-the-invention-workshop", "review-the-pantry"],
-        "context": [
-            {
-                "title": "Workshop demonstration",
-                "description": "2 January 2027",
-                "reference": "calendar:workshop-demonstration",
-            }
-        ],
+}
+
+HOME_SELECTION = {
+    "message": {
+        "heading": "A workshop demonstration tomorrow",
+        "body": "Make space for the next invention, or choose a smaller task.",
     },
+    "activities": ["restore-the-invention-workshop", "review-the-pantry"],
+    "context": [
+        {
+            "title": "Workshop demonstration",
+            "description": "2 January 2027",
+            "reference": "calendar:workshop-demonstration",
+        }
+    ],
 }

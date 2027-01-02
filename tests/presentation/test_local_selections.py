@@ -1,9 +1,11 @@
 """Exercise home hydration against the committed domain fixtures."""
 
+from copy import deepcopy
 from datetime import datetime, timedelta
 from unittest.mock import Mock, call
 
 import pytest
+from pydantic import ValidationError
 
 from alder.persistence.client import DocumentClient
 from alder.persistence.memory import InMemoryDocumentClient
@@ -14,11 +16,12 @@ from alder.presentation.models import (
     HouseholdSummary,
     SpaceSummary,
 )
-from local_data import DATE_BASE_LINE
-from scripts.fixture_loader import (
+from local_data import DATE_BASE_LINE, HOME_SELECTIONS, HOUSEHOLDS
+from tests.fixtures import (
     domain_documents,
     home_selections,
     load_fixtures,
+    selection_for,
 )
 
 
@@ -130,3 +133,31 @@ def test_fixture_empty_selection(client: DocumentClient) -> None:
     assert view.context == ()
     recorded_client.fetch.assert_not_called()
     recorded_client.query.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("activities", ["missing"], "Unknown activity"),
+        ("context", [{"reference": "calendar:missing"}], "Unknown context"),
+        ("household_id", "household-1", "explicit IDs"),
+    ],
+)
+def test_invalid_home_reference(
+    field: str, value: object, message: str
+) -> None:
+    """R-BICEP: Error."""
+    definition = HOUSEHOLDS[0]
+    selection = deepcopy(HOME_SELECTIONS[definition["key"]])
+    selection[field] = value
+    with pytest.raises(ValueError, match=message):
+        selection_for(definition, selection)
+
+
+def test_invalid_home_selection() -> None:
+    """R-BICEP: Error."""
+    definition = HOUSEHOLDS[0]
+    selection = deepcopy(HOME_SELECTIONS[definition["key"]])
+    selection["message"] = {"heading": "Welcome"}
+    with pytest.raises(ValidationError, match="body"):
+        selection_for(definition, selection)

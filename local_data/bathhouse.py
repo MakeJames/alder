@@ -591,21 +591,22 @@ HOUSEHOLD = {
             "occurred": None,
         },
     ],
-    "home_selection": {
-        "message": {
-            "heading": "Preparing for a guest",
-            "body": "A visiting river spirit is expected tomorrow.",
-        },
-        "activities": [
-            "reset-the-guest-arrival-areas",
-            "prepare-the-communal-bathing-hall",
-        ],
-        "context": [
-            {
-                "title": "Visiting river spirit",
-                "description": "2 January 2027",
-                "reference": "calendar:visiting-river-spirit",
-            }
-        ],
+}
+
+HOME_SELECTION = {
+    "message": {
+        "heading": "Preparing for a guest",
+        "body": "A visiting river spirit is expected tomorrow.",
     },
+    "activities": [
+        "reset-the-guest-arrival-areas",
+        "prepare-the-communal-bathing-hall",
+    ],
+    "context": [
+        {
+            "title": "Visiting river spirit",
+            "description": "2 January 2027",
+            "reference": "calendar:visiting-river-spirit",
+        }
+    ],
 }

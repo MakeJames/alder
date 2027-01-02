@@ -539,19 +539,19 @@ HOUSEHOLD = {
             "occurred": "2026-12-31T20:00:00-05:00",
         },
     ],
-    "home_selection": {
-        "message": {
-            "heading": "Time for the conservatory",
-            "body": "Choose a little work to make "
-            "tomorrow afternoon comfortable.",
-        },
-        "activities": ["refresh-the-conservatory", "care-for-the-library"],
-        "context": [
-            {
-                "title": "Conservatory afternoon",
-                "description": "2 January 2027",
-                "reference": "calendar:conservatory-afternoon",
-            }
-        ],
+}
+
+HOME_SELECTION = {
+    "message": {
+        "heading": "Time for the conservatory",
+        "body": "Choose a little work to make tomorrow afternoon comfortable.",
     },
+    "activities": ["refresh-the-conservatory", "care-for-the-library"],
+    "context": [
+        {
+            "title": "Conservatory afternoon",
+            "description": "2 January 2027",
+            "reference": "calendar:conservatory-afternoon",
+        }
+    ],
 }

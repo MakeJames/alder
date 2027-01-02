@@ -10,7 +10,7 @@ from alder.persistence.stores import (
     MemberStore,
     SpaceStore,
 )
-from scripts.fixture_loader import (
+from tests.fixtures import (
     domain_documents,
     event_documents,
     load_fixtures,

@@ -11,8 +11,10 @@ from pydantic import ValidationError
 
 from alder.domain.activity import Activity
 from alder.domain.calendar import CalendarEntry
+from alder.persistence.fixtures import Record, fixture_id
+from alder.persistence.fixtures import load_fixtures as resolve_fixtures
 from local_data import DATE_BASE_LINE, HOUSEHOLDS, UNASSIGNED_MEMBERS
-from scripts.fixture_loader import Record, fixture_id, load_fixtures
+from tests.fixtures import load_fixtures
 
 DEFINITIONS: tuple[Record, ...] = HOUSEHOLDS
 
@@ -135,13 +137,6 @@ def test_household_definition(definition: Record) -> None:
         else:
             assert event.occurrence_id is None
 
-    selections = [
-        s for s in fixtures.home_selections if s.household_id == household_id
-    ]
-    assert len(selections) == int(definition.get("home_selection") is not None)
-    for selection in selections:
-        assert set(selection.activity_ids) <= activity_ids
-
 
 def test_unassigned_members() -> None:
     """R-BICEP: Boundary."""
@@ -157,7 +152,6 @@ def test_minimal_household() -> None:
     """R-BICEP: Boundary."""
     fixtures = load_fixtures(({"key": "home", "name": "Home"},), [])
     assert len(fixtures.documents()) == 1
-    assert not fixtures.home_selections
 
 
 def test_fixture_ids_are_stable() -> None:
@@ -390,27 +384,22 @@ def test_explicit_id_rejected() -> None:
         load_fixtures((definition,), [])
 
 
-@pytest.mark.parametrize(
-    ("field", "value", "message"),
-    [
-        ("activities", ["missing"], "Unknown activity"),
-        ("context", [{"reference": "calendar:missing"}], "Unknown context"),
-        ("household_id", "household-1", "explicit IDs"),
-    ],
-)
-def test_invalid_home_reference(
-    field: str, value: object, message: str
-) -> None:
-    """R-BICEP: Error."""
-    definition = deepcopy(DEFINITIONS[0])
-    definition["home_selection"][field] = value
-    with pytest.raises(ValueError, match=message):
-        load_fixtures((definition,), [])
+def test_explicit_fixture_source() -> None:
+    """R-BICEP: Right."""
+    fixtures = resolve_fixtures([{"key": "example", "name": "Example"}])
+    assert [household.household_id for household in fixtures.households] == [
+        fixture_id("household", "example")
+    ]
+    assert fixtures.members == []
 
 
-def test_invalid_home_selection() -> None:
+def test_index_validated_before_domain_objects() -> None:
     """R-BICEP: Error."""
-    definition = deepcopy(DEFINITIONS[0])
-    definition["home_selection"]["message"] = {"heading": "Welcome"}
-    with pytest.raises(ValidationError, match="body"):
-        load_fixtures((definition,), [])
+    first = {"key": "first", "name": "First", "spaces": [{"key": "kitchen"}]}
+    second = {
+        "key": "second",
+        "name": "Second",
+        "spaces": [{"key": "kitchen"}, {"key": "kitchen"}],
+    }
+    with pytest.raises(ValueError, match="Duplicate space key"):
+        load_fixtures([first, second], [])
