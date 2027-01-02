@@ -10,7 +10,7 @@ import pytest
 
 from alder.persistence.couchdb import (
     CouchDBConfig,
-    CouchDBConnection,
+    CouchDBDocumentClient,
     open_couchdb,
 )
 from alder.persistence.document import Document
@@ -30,7 +30,7 @@ class TestCouchDBDirectOperations(DirectOperationsContract):
     @pytest.fixture
     def client(
         self, couchdb_member: CouchDBConfig
-    ) -> Iterator[CouchDBConnection]:
+    ) -> Iterator[CouchDBDocumentClient]:
         """Open a connection to a fresh disposable database."""
         with open_couchdb(couchdb_member) as client:
             yield client
@@ -116,7 +116,7 @@ def test_concurrent_couchdb_replacement(couchdb_member: CouchDBConfig) -> None:
     ):
         original = first.put(Document("record", {"name": "Home"}))
 
-        def write(client: CouchDBConnection, name: str) -> Document | None:
+        def write(client: CouchDBDocumentClient, name: str) -> Document | None:
             barrier.wait()
             try:
                 return client.put(replace(original, data={"name": name}))

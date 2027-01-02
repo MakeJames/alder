@@ -1,7 +1,7 @@
 """CouchDB connection, readiness and direct document operations."""
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from ipaddress import ip_address
@@ -21,6 +21,7 @@ from pydantic import (
     model_validator,
 )
 
+from alder.persistence.client import DocumentClient
 from alder.persistence.document import (
     DOCUMENT_ADAPTER,
     Document,
@@ -32,6 +33,7 @@ from alder.persistence.errors import (
     DocumentNotFoundError,
     DocumentTransportError,
 )
+from alder.persistence.query import TimestampRange
 
 log = structlog.get_logger(__name__)
 
@@ -159,8 +161,8 @@ def _elapsed_ms(started: float) -> float:
     return round((perf_counter() - started) * 1000, 3)
 
 
-class CouchDBConnection:
-    """Readiness checks and document operations over one authenticated client.
+class CouchDBDocumentClient(DocumentClient):
+    """CouchDB document client backed by an authenticated HTTP pool.
 
     The provisioned database and its access controls belong to deployment.
     The runtime checks access using its own database member credentials.
@@ -476,6 +478,20 @@ class CouchDBConnection:
         )
         return documents
 
+    def query(
+        self,
+        match: Mapping[str, str],
+        *,
+        interval: TimestampRange | None = None,
+    ) -> list[Document]:
+        """Find documents by field predicates.
+
+        Raises:
+            NotImplementedError: Until Mango query support is implemented.
+
+        """
+        raise NotImplementedError("CouchDB queries are not implemented")
+
     def put(self, document: Document) -> Document:
         """Create a document or replace it using its current revision.
 
@@ -583,7 +599,7 @@ class CouchDBConnection:
 @contextmanager
 def open_couchdb(
     config: CouchDBConfig, *, transport: httpx2.BaseTransport | None = None
-) -> Iterator[CouchDBConnection]:
+) -> Iterator[CouchDBDocumentClient]:
     """Open and verify a bounded HTTP connection pool.
 
     Args:
@@ -591,7 +607,7 @@ def open_couchdb(
         transport: An optional HTTP transport for testing.
 
     Yields:
-        A verified connection for the lifetime of the context.
+        A verified document client for the lifetime of the context.
 
     Raises:
         DocumentTransportError: If database readiness checks fail.
@@ -610,7 +626,7 @@ def open_couchdb(
         trust_env=False,
         transport=transport,
     ) as http:
-        connection = CouchDBConnection(config, http)
-        connection.verify_ready()
+        client = CouchDBDocumentClient(config, http)
+        client.verify_ready()
         log.info("CouchDB connection initialised")
-        yield connection
+        yield client

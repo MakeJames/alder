@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 from structlog.testing import capture_logs
 
-from alder.persistence.couchdb import CouchDBConnection, open_couchdb
+from alder.persistence.couchdb import CouchDBDocumentClient, open_couchdb
 from alder.persistence.document import Document
 from alder.persistence.errors import (
     DocumentConflictError,
@@ -31,7 +31,7 @@ REVISION = "1-before"
 @contextmanager
 def connection_for(
     handler: Callable[[httpx2.Request], httpx2.Response],
-) -> Iterator[CouchDBConnection]:
+) -> Iterator[CouchDBDocumentClient]:
     """Answer startup readiness requests, then delegate document operations."""
     ready = iter(responses())
 
