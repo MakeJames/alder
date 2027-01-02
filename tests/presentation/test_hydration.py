@@ -8,6 +8,7 @@ import pytest
 from alder.domain.activity import Activity, Effort
 from alder.domain.household import Household, Space
 from alder.domain.membership import Member
+from alder.persistence import Persistence
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
 from alder.persistence.errors import (
@@ -144,7 +145,7 @@ def test_hydrate_home(client: DocumentClient) -> None:
         message=message,
         context=(context,),
     )
-    assert hydrate_home(client, selection) == HomeView(
+    assert hydrate_home(Persistence(client), selection) == HomeView(
         household=HouseholdSummary(
             sample_id("household-1"), "Home", "Europe/London"
         ),
@@ -176,7 +177,7 @@ def test_reads_only_selected_records(client: DocumentClient) -> None:
     """R-BICEP: Cross-check."""
     recorded_client = Mock(spec=DocumentClient, wraps=client)
     view = hydrate_home(
-        recorded_client,
+        Persistence(recorded_client),
         HomeSelection(
             household_id=sample_id("household-1"),
             activity_ids=(
@@ -207,7 +208,8 @@ def test_empty_selection(client: DocumentClient) -> None:
     """R-BICEP: Boundary."""
     recorded_client = Mock(spec=DocumentClient, wraps=client)
     view = hydrate_home(
-        recorded_client, HomeSelection(household_id=sample_id("household-1"))
+        Persistence(recorded_client),
+        HomeSelection(household_id=sample_id("household-1")),
     )
     assert view == HomeView(
         household=HouseholdSummary(
@@ -223,7 +225,7 @@ def test_activity_without_space(client: DocumentClient) -> None:
     """R-BICEP: Boundary."""
     recorded_client = Mock(spec=DocumentClient, wraps=client)
     view = hydrate_home(
-        recorded_client,
+        Persistence(recorded_client),
         HomeSelection(
             household_id=sample_id("household-1"),
             activity_ids=(sample_id("activity-5"),),
@@ -236,7 +238,8 @@ def test_activity_without_space(client: DocumentClient) -> None:
 def test_household_default_timezone(client: DocumentClient) -> None:
     """R-BICEP: Boundary."""
     view = hydrate_home(
-        client, HomeSelection(household_id=sample_id("household-2"))
+        Persistence(client),
+        HomeSelection(household_id=sample_id("household-2")),
     )
     assert view.household.timezone == "UTC"
 
@@ -245,7 +248,8 @@ def test_missing_household(client: DocumentClient) -> None:
     """R-BICEP: Error."""
     with pytest.raises(DocumentNotFoundError) as error:
         hydrate_home(
-            client, HomeSelection(household_id=sample_id("household-missing"))
+            Persistence(client),
+            HomeSelection(household_id=sample_id("household-missing")),
         )
     assert error.value.document_id == sample_id("household-missing")
 
@@ -254,7 +258,7 @@ def test_missing_activity(client: DocumentClient) -> None:
     """R-BICEP: Error."""
     with pytest.raises(DocumentNotFoundError) as error:
         hydrate_home(
-            client,
+            Persistence(client),
             HomeSelection(
                 household_id=sample_id("household-1"),
                 activity_ids=(sample_id("activity-missing"),),
@@ -267,7 +271,7 @@ def test_other_household_activity(client: DocumentClient) -> None:
     """R-BICEP: Error."""
     with pytest.raises(DocumentNotFoundError) as error:
         hydrate_home(
-            client,
+            Persistence(client),
             HomeSelection(
                 household_id=sample_id("household-1"),
                 activity_ids=(sample_id("activity-4"),),
@@ -290,7 +294,7 @@ def test_missing_space_reference(client: DocumentClient) -> None:
     )
     with pytest.raises(DocumentNotFoundError) as error:
         hydrate_home(
-            client,
+            Persistence(client),
             HomeSelection(
                 household_id=sample_id("household-1"),
                 activity_ids=(sample_id("activity-missing-space"),),
@@ -313,7 +317,7 @@ def test_other_household_space_reference(client: DocumentClient) -> None:
     )
     with pytest.raises(DocumentNotFoundError) as error:
         hydrate_home(
-            client,
+            Persistence(client),
             HomeSelection(
                 household_id=sample_id("household-1"),
                 activity_ids=(sample_id("activity-other-space"),),
@@ -338,7 +342,7 @@ def test_invalid_stored_activity(client: DocumentClient) -> None:
         DocumentMappingError, match="unsupported schema version"
     ):
         hydrate_home(
-            client,
+            Persistence(client),
             HomeSelection(
                 household_id=sample_id("household-1"),
                 activity_ids=(sample_id("activity-invalid"),),
@@ -352,5 +356,6 @@ def test_provider_unavailable() -> None:
     client.get.side_effect = DocumentTransportError("Unavailable")
     with pytest.raises(DocumentTransportError, match="Unavailable"):
         hydrate_home(
-            client, HomeSelection(household_id=sample_id("household-1"))
+            Persistence(client),
+            HomeSelection(household_id=sample_id("household-1")),
         )
