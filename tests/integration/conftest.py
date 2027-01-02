@@ -104,7 +104,9 @@ def couchdb_member(couchdb_admin: httpx2.Client) -> Iterator[CouchDBConfig]:
     finally:
         try:
             if database_created:
-                couchdb_admin.delete(database).raise_for_status()
+                response = couchdb_admin.delete(database)
+                if response.status_code != httpx2.codes.NOT_FOUND:
+                    response.raise_for_status()
         finally:
             if user_created:
                 user = couchdb_admin.get(user_path)
