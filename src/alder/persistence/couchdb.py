@@ -323,6 +323,15 @@ class CouchDBConnection:
         except ValidationError:
             self._invalid(operation, duration_ms)
 
+    def _exists(self, path: str, operation: str) -> tuple[bool, float]:
+        response, duration = self._request("HEAD", path, operation)
+        if response.status_code == httpx2.codes.NOT_FOUND:
+            self._verify_database()
+            return False, duration
+        if response.status_code != httpx2.codes.OK:
+            self._reject(operation, response.status_code, duration)
+        return True, duration
+
     def check(self, document_id: str) -> bool:
         """Check whether a document exists without fetching its payload.
 
@@ -337,16 +346,9 @@ class CouchDBConnection:
             DocumentTransportError: If the database or provider is unavailable.
 
         """
-        response, duration = self._request(
-            "HEAD", self._document_path(document_id), "check"
+        found, duration = self._exists(
+            self._document_path(document_id), "check"
         )
-        if response.status_code == httpx2.codes.NOT_FOUND:
-            self._verify_database()
-            found = False
-        elif response.status_code == httpx2.codes.OK:
-            found = True
-        else:
-            self._reject("check", response.status_code, duration)
         log.debug(
             "Document operation",
             operation="check",
@@ -477,6 +479,10 @@ class CouchDBConnection:
     def put(self, document: Document) -> Document:
         """Create a document or replace it using its current revision.
 
+        Replacement verifies existence before the conditional write.
+        CouchDB retains the revision precondition across concurrent updates
+        and ordinary deletion, which leaves a tombstone.
+
         Args:
             document: The payload and optional revision to persist.
 
@@ -490,6 +496,7 @@ class CouchDBConnection:
                 The write outcome may be unknown.
 
         """
+        started = perf_counter()
         validated = DOCUMENT_ADAPTER.validate_python(
             {
                 "document_id": document.document_id,
@@ -515,9 +522,23 @@ class CouchDBConnection:
                     duration_ms=0,
                 )
                 raise DocumentConflictError(validated.document_id)
+            # CouchDB accepts a supplied revision when creating an absent
+            # document. Verify existence before attempting a replacement.
+            # The supplied revision remains the atomic write precondition.
+            found, _ = self._exists(path, "put")
+            if not found:
+                log.debug(
+                    "Document operation",
+                    operation="put",
+                    outcome="conflict",
+                    action=action,
+                    duration_ms=_elapsed_ms(started),
+                )
+                raise DocumentConflictError(validated.document_id)
             data["_rev"] = validated.revision
 
-        response, duration = self._request("PUT", path, "put", data=data)
+        response, _ = self._request("PUT", path, "put", data=data)
+        duration = _elapsed_ms(started)
         if response.status_code == httpx2.codes.CONFLICT:
             log.debug(
                 "Document operation",
