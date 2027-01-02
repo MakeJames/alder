@@ -67,6 +67,14 @@ def row(identifier: str = IDENTIFIER) -> dict:
     }
 
 
+def test_query_not_implemented() -> None:
+    """R-BICEP: Error."""
+    handler = Mock()
+    with connection_for(handler) as client, pytest.raises(NotImplementedError):
+        client.query({"type": "fixture"})
+    handler.assert_not_called()
+
+
 def test_check_uses_head() -> None:
     """R-BICEP: Right."""
     handler = Mock(return_value=httpx2.Response(200))
