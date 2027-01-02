@@ -6,11 +6,13 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from alder.domain.activity import Activity, Effort, MaintenanceWindow
+from alder.domain.calendar import CalendarEntry
 from alder.domain.household import Household, Space
 from alder.domain.membership import Member
 from alder.persistence.document import Document, JsonValue
 from alder.persistence.mapping import (
     ACTIVITY_MAPPER,
+    CALENDAR_MAPPER,
     EVENT_MAPPER,
     HOUSEHOLD_MAPPER,
     MEMBER_MAPPER,
@@ -344,3 +346,17 @@ def test_event_effective_at_uses_occurrence() -> None:
     occurred = datetime.fromisoformat("2026-12-31T23:59:59.999999+01:00")
     document = EVENT_MAPPER.to_document(example_event(occurred=occurred))
     assert document.data["effective_at"] == "2026-12-31T22:59:59.999999Z"
+
+
+def test_calendar_document_missing_created() -> None:
+    """R-BICEP: Error."""
+    entry = CalendarEntry.create(
+        household_id=sample_id("household-1"),
+        name="Visit",
+        event_date="2027-01-02",
+        duration="PT1H",
+    )
+    document = CALENDAR_MAPPER.to_document(entry)
+    del document.data["created"]
+    with pytest.raises(DocumentMappingError, match="missing created"):
+        CALENDAR_MAPPER.from_document(document)
