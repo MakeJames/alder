@@ -69,6 +69,11 @@ For available commands run: `uv run just --list`.
 See [the local data guide](local_data/README.md) for fixture definitions,
 validation and hydration.
 
+### CouchDB integration tests
+
+See [the integration test guide](tests/integration/README.md)
+for running tests against a disposable CouchDB service.
+
 ### Application entrypoints
 
 ```bash
