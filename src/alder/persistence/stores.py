@@ -7,8 +7,9 @@ import structlog
 from pydantic import BaseModel
 
 from alder.domain.activity import Activity
+from alder.domain.calendar import CalendarEntry
 from alder.domain.household import Household, Space
-from alder.domain.membership import Member
+from alder.domain.membership import Member, Membership
 from alder.persistence.client import DocumentClient
 from alder.persistence.document import Document
 from alder.persistence.errors import (
@@ -17,8 +18,10 @@ from alder.persistence.errors import (
 )
 from alder.persistence.mapping import (
     ACTIVITY_MAPPER,
+    CALENDAR_MAPPER,
     HOUSEHOLD_MAPPER,
     MEMBER_MAPPER,
+    MEMBERSHIP_MAPPER,
     SPACE_MAPPER,
     DocumentMapper,
     DocumentMappingError,
@@ -143,6 +146,24 @@ class HouseholdStore(_ModelStore[Household]):
         """
         super().__init__(client, HOUSEHOLD_MAPPER)
 
+    def list(self) -> list[Stored[Household]]:
+        """Discover persisted households.
+
+        Callers establish which households an actor may access.
+
+        Returns:
+            Households and their revisions in unspecified order.
+
+        Raises:
+            DocumentMappingError: If a stored household is invalid.
+            DocumentTransportError: If communication with the provider fails.
+
+        """
+        return [
+            self._read(document)
+            for document in self._client.query({"type": "household"})
+        ]
+
 
 class MemberStore(_ModelStore[Member]):
     """Store members independently of their household memberships."""
@@ -157,7 +178,9 @@ class MemberStore(_ModelStore[Member]):
         super().__init__(client, MEMBER_MAPPER)
 
 
-class _HouseholdScopedStore[ModelT: Space | Activity](_ModelStore[ModelT]):
+class _HouseholdScopedStore[
+    ModelT: Space | Activity | CalendarEntry | Membership
+](_ModelStore[ModelT]):
     """Store records belonging to one household."""
 
     def __init__(
@@ -276,3 +299,63 @@ class ActivityStore(_HouseholdScopedStore[Activity]):
     def _check_references(self, model: Activity) -> None:
         super()._check_references(model)
         SpaceStore(self._client, self._household_id).fetch(model.space_ids)
+
+
+class CalendarStore(_HouseholdScopedStore[CalendarEntry]):
+    """Store calendar entries belonging to one household."""
+
+    def __init__(self, client: DocumentClient, household_id: str) -> None:
+        """Initialise a household's calendar store.
+
+        Args:
+            client: The document client.
+            household_id: The household whose calendar can be accessed.
+
+        """
+        super().__init__(client, CALENDAR_MAPPER, household_id)
+
+    def _check_references(self, model: CalendarEntry) -> None:
+        super()._check_references(model)
+        SpaceStore(self._client, self._household_id).fetch(model.space_ids)
+
+
+class MembershipStore(_HouseholdScopedStore[Membership]):
+    """Store immutable membership records belonging to one household."""
+
+    def __init__(self, client: DocumentClient, household_id: str) -> None:
+        """Initialise a household's membership store.
+
+        Args:
+            client: The document client.
+            household_id: The household whose memberships can be accessed.
+
+        """
+        super().__init__(client, MEMBERSHIP_MAPPER, household_id)
+
+    def _check_references(self, model: Membership) -> None:
+        super()._check_references(model)
+        MemberStore(self._client).get(model.member_id)
+
+    def put(
+        self, model: Membership, revision: str | None = None
+    ) -> Stored[Membership]:
+        """Record a membership event with a new identifier.
+
+        Args:
+            model: The membership event.
+            revision: Membership creation requires no revision.
+
+        Returns:
+            The stored membership event and its revision.
+
+        Raises:
+            ValueError: If a replacement is requested or the household differs.
+            DocumentNotFoundError: If the household or member is absent.
+            DocumentConflictError: If the event identifier already exists.
+            DocumentMappingError: If the membership cannot be mapped.
+            DocumentTransportError: If communication with the provider fails.
+
+        """
+        if revision is not None:
+            raise ValueError("Membership records are immutable")
+        return super().put(model)

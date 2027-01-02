@@ -6,7 +6,9 @@ from alder.persistence.journal import EventJournal
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.persistence.stores import (
     ActivityStore,
+    CalendarStore,
     HouseholdStore,
+    MembershipStore,
     MemberStore,
     SpaceStore,
 )
@@ -26,6 +28,8 @@ def test_domain_fixture_documents() -> None:
         for records in (
             fixtures.households,
             fixtures.members,
+            fixtures.memberships,
+            fixtures.calendar_entries,
             fixtures.spaces,
             fixtures.activities,
             fixtures.events,
@@ -40,6 +44,9 @@ def test_hydrate_domain_fixtures() -> None:
     """R-BICEP: Cross-check."""
     client = InMemoryDocumentClient(domain_documents())
     fixtures = load_fixtures()
+    assert {
+        item.model.household_id for item in HouseholdStore(client).list()
+    } == {household.household_id for household in fixtures.households}
     for household in fixtures.households:
         identifier = household.household_id
         store = HouseholdStore(client)
@@ -62,6 +69,23 @@ def test_hydrate_domain_fixtures() -> None:
                 entry.model.space_id
                 for entry in spaces.fetch(activity.model.space_ids)
             ] == activity.model.space_ids
+
+        assert {
+            item.model.membership_id: item.model
+            for item in MembershipStore(client, identifier).list()
+        } == {
+            item.membership_id: item
+            for item in fixtures.memberships
+            if item.household_id == identifier
+        }
+        assert {
+            item.model.calendar_id: item.model
+            for item in CalendarStore(client, identifier).list()
+        } == {
+            item.calendar_id: item
+            for item in fixtures.calendar_entries
+            if item.household_id == identifier
+        }
 
     members = MemberStore(client)
     assert [

@@ -42,17 +42,26 @@ Run `uv run just test` to validate the fixture definitions.
 [The fixture loader](../src/alder/persistence/fixtures.py) provides
 `load_fixtures(households, unassigned_members)`
 to resolve and validate the supplied domain records.
-Its `documents()` method maps the models supported by the existing stores
-to fresh documents for seeding a client.
-Membership and calendar documents can be added when their stores exist.
+Its `documents()` method maps every domain record
+to a fresh document for seeding a client.
 
 For example, seed a development document client:
 
 ```python
 from alder.persistence.memory import InMemoryDocumentClient
 from alder.persistence.fixtures import load_fixtures
+from alder.persistence.stores import (
+    HouseholdStore,
+    CalendarStore,
+    MembershipStore,
+)
 from local_data import HOUSEHOLDS, UNASSIGNED_MEMBERS
 
 fixtures = load_fixtures(HOUSEHOLDS, UNASSIGNED_MEMBERS)
 client = InMemoryDocumentClient(fixtures.documents())
+
+households = HouseholdStore(client).list()
+household_id = households[0].model.household_id
+calendar = CalendarStore(client, household_id).list()
+memberships = MembershipStore(client, household_id).list()
 ```
