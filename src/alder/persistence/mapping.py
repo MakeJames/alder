@@ -5,10 +5,11 @@ from dataclasses import dataclass, replace
 from pydantic import BaseModel, ValidationError
 
 from alder.domain.activity import Activity
+from alder.domain.calendar import CalendarEntry
 from alder.domain.event import Event
 from alder.domain.household import Household, Space
 from alder.domain.identifier import IdentifierNamespace, validate_identifier
-from alder.domain.membership import Member
+from alder.domain.membership import Member, Membership
 from alder.persistence.document import DOCUMENT_ADAPTER, Document, JsonObject
 from alder.persistence.query import timestamp_key
 
@@ -159,6 +160,32 @@ HOUSEHOLD_MAPPER = DocumentMapper(Household, "household", "household_id")
 MEMBER_MAPPER = DocumentMapper(Member, "member", "member_id")
 SPACE_MAPPER = DocumentMapper(Space, "space", "space_id")
 ACTIVITY_MAPPER = DocumentMapper(Activity, "activity", "activity_id")
+MEMBERSHIP_MAPPER = DocumentMapper(Membership, "membership", "membership_id")
+
+
+class CalendarMapper(DocumentMapper[CalendarEntry]):
+    """Map calendar entries with their original creation timestamps."""
+
+    def from_document(self, document: Document) -> CalendarEntry:
+        """Reconstruct a calendar entry with its stored creation timestamp.
+
+        Args:
+            document: The calendar document.
+
+        Returns:
+            The validated calendar entry.
+
+        Raises:
+            DocumentMappingError: If the document is invalid or lacks
+                its original creation timestamp.
+
+        """
+        if "created" not in document.data:
+            raise DocumentMappingError(document.document_id, "missing created")
+        return super().from_document(document)
+
+
+CALENDAR_MAPPER = CalendarMapper(CalendarEntry, "calendar", "calendar_id")
 
 
 class EventMapper(DocumentMapper[Event]):
