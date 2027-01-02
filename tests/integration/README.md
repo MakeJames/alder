@@ -29,7 +29,9 @@ Use a disposable instance, never a deployed database.
 Unit tests and `just verify` do not contact CouchDB.
 
 The connection currently verifies the provisioned database and account.
+The suite also runs the shared direct document operation contract
+and tests document structure, shared visibility and revision conflicts.
 The application continues to use the memory provider
-until the CouchDB document operations are implemented.
+until the CouchDB query contract and runtime selection are implemented.
 Use HTTPS for remote CouchDB connections;
 plain HTTP is restricted to loopback.
